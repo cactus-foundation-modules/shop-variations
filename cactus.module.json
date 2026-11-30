@@ -1,6 +1,6 @@
 {
   "name": "shop-variations",
-  "version": "0.1.213",
+  "version": "0.1.214",
   "tablePrefix": "svr_",
   "description": "Product options for the shop: variant matrices (size/colour) with per-variant price, stock, SKU and image, plus personalisation add-ons including file uploads.",
   "requiresCoreVersion": "0.5.1960",
@@ -112,6 +112,12 @@
       "id": "variations-selected-variation",
       "import": "./lib/selected-variation-provider",
       "component": "shopVariationsSelectedVariation"
+    },
+    {
+      "point": "shop.product-variant-group",
+      "id": "variations-variant-group",
+      "import": "./lib/variant-group-provider",
+      "component": "shopVariationsVariantGroup"
     },
     {
       "point": "shop.product-card-prices",

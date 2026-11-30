@@ -40,6 +40,7 @@ import type { ShopSelectedVariation, ShopSelectedVariationProvider } from '@/mod
 import type { ShpProduct } from '@/modules/shop/lib/types'
 import { getVariationBootstrap } from '@/modules/shop-variations/lib/variation-bootstrap'
 import { selectionValueIdsFromParams, variationCanonicalQuery } from '@/modules/shop-variations/lib/url-selection'
+import { getStoredVariantMoney } from '@/modules/shop-variations/lib/stored-variant-money'
 import { resolveVariant, valueToOptionMap, withAutoSelected, withStrandedFilled, type OptionSelection } from '@/modules/shop-variations/lib/selection-logic'
 
 export const shopVariationsSelectedVariation: ShopSelectedVariationProvider = {
@@ -71,16 +72,24 @@ export const shopVariationsSelectedVariation: ShopSelectedVariationProvider = {
     const variant = resolveVariant(payload, optionValues)
     if (!variant || !variant.enabled) return null
 
+    // Money in STORED terms, read from the row. The payload's figures are on
+    // the side of tax the storefront prints, and shop converts what we hand it
+    // to tax-inclusive itself - so passing the payload's on would convert twice
+    // on a shop that stores one side and prints the other. Only where the row
+    // has gone (the payload then prices the combination off its parent) do the
+    // payload's figures stand in.
+    const stored = (await getStoredVariantMoney([variant.childProductId])).get(variant.childProductId)
+
     return {
       productId: variant.childProductId,
       // Spelled from the VARIATION's own values, not from what was typed, so
       // this is character-for-character the string the canonical tag carries.
       canonicalQuery: variationCanonicalQuery(payload.options, variant.optionValueIds),
-      price: variant.price,
-      compareAtPrice: variant.compareAtPrice,
+      price: stored ? stored.price : variant.price,
+      compareAtPrice: stored ? stored.compareAtPrice : variant.compareAtPrice,
       // Optional on the payload - one serialised before the field shipped
       // carries no such key, which has to read as "no RRP" rather than throw.
-      retailPrice: variant.retailPrice ?? null,
+      retailPrice: stored ? stored.retailPrice : variant.retailPrice ?? null,
       inStock: variant.inStock,
       imageUrls: variant.imageUrls,
     }

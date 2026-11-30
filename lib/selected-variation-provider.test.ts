@@ -22,6 +22,13 @@ vi.mock('@/modules/shop-variations/lib/variation-bootstrap', () => ({
   getVariationBootstrap: async () => (bootstrap.payload ? { payload: bootstrap.payload } : null),
 }))
 
+// The row read, in stored terms. Empty by default, so the payload's figures
+// stand in exactly as they do for a combination whose row has gone.
+const stored = vi.hoisted(() => ({ rows: new Map<string, { price: number; compareAtPrice: number | null; retailPrice: number | null; sku: string | null }>() }))
+vi.mock('@/modules/shop-variations/lib/stored-variant-money', () => ({
+  getStoredVariantMoney: async (ids: string[]) => new Map(ids.flatMap((id) => (stored.rows.has(id) ? [[id, stored.rows.get(id)!]] : []))),
+}))
+
 const { shopVariationsSelectedVariation } = await import('@/modules/shop-variations/lib/selected-variation-provider')
 
 // Two options, four combinations. One is reduced, one is switched off, one is
@@ -73,6 +80,7 @@ const PRODUCT = { id: 'p', slug: 'task-chair' } as unknown as ShpProduct
 beforeEach(() => {
   bootstrap.payload = mkPayload()
   searchParams.current = null
+  stored.rows = new Map()
 })
 
 describe('shopVariationsSelectedVariation', () => {
@@ -88,6 +96,16 @@ describe('shopVariationsSelectedVariation', () => {
       inStock: true,
       imageUrls: ['/media/loop-black.webp'],
     })
+  })
+
+  it('quotes the row in stored terms, not the payload figure already converted for print', async () => {
+    // A shop storing net and printing gross has a payload at £151.20 for a
+    // £126.00 row. Shop converts what it is handed to tax-inclusive itself, so
+    // handing it the printed figure would add the VAT twice.
+    stored.rows.set('child-b', { price: 105, compareAtPrice: 116.67, retailPrice: 173.33, sku: 'KC-1' })
+    searchParams.current = { 'arm-option': 'loop-arms', 'upholstery-colour': 'black' }
+    const out = await shopVariationsSelectedVariation.resolve(PRODUCT)
+    expect(out).toMatchObject({ price: 105, compareAtPrice: 116.67, retailPrice: 173.33 })
   })
 
   it('spells the address from the variation, not from what was typed', async () => {
