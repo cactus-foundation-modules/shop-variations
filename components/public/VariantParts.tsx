@@ -6,6 +6,7 @@ import { OPTIONS_AREA_CLASS } from '@/modules/shop-variations/lib/use-sticky-mob
 import { useVariationSelection } from '@/modules/shop-variations/lib/use-variation-selection'
 import { useProductSlug } from '@/modules/shop-variations/lib/use-product-slug'
 import { tickBoxChoices, tickBoxValues } from '@/modules/shop-variations/lib/selection-logic'
+import { optionSections, type OptionSection } from '@/modules/shop-variations/lib/option-groups'
 import { checkCustomRal, ralOptionParts, type RalOptionParts } from '@/modules/shop-variations/lib/ral-option'
 import { RAL_CLASSIC, RAL_FAMILIES, findRal, ralLabel } from '@/modules/shop-variations/lib/ral-classic'
 import type { AddonValue, AddonFileValue } from '@/modules/shop-variations/lib/addon-pricing'
@@ -711,8 +712,25 @@ export function VariantOptionsPart({
       {displayMode === 'accordion' ? (
         <VariantOptionsAccordion options={visibleOptions} sel={sel} initial={accordionInitial} onSelect={accordionOnSelect} swatchDisplay={swatchDisplay} swatchPreview={previewShown} unavailable={unavailable} unavailableOrder={unavailableOrder} />
       ) : (
-        visibleOptions.map((option, index) => (
-          <OptionControl key={option.id} option={option} sel={sel} index={index + 1} labelPlacement={labelPlacement} swatchDisplay={swatchDisplay} swatchPreview={previewShown} unavailable={unavailable} unavailableOrder={unavailableOrder} />
+        optionSections(visibleOptions).map((section, index) => section.kind === 'group' ? (
+          // Tick boxes sharing a group label: one numbered section under that
+          // label, a tick box per extra (lib/option-groups.ts). Each box is drawn
+          // with its own label hidden - the extra's "With ..." value names it.
+          <div key={section.key}>
+            <span style={{ display: 'block', marginBottom: '0.375rem' }}>
+              <span style={{ fontWeight: 600, fontSize: '0.875rem', display: 'inline-flex', alignItems: 'center' }}>
+                <OptionNumber n={index + 1} done={section.options.every((o) => !!sel.optionValues[o.id])} />
+                {section.label}
+              </span>
+            </span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+              {section.options.map((option) => (
+                <OptionControl key={option.id} option={option} sel={sel} hideLabel swatchDisplay={swatchDisplay} swatchPreview={previewShown} unavailable={unavailable} unavailableOrder={unavailableOrder} />
+              ))}
+            </div>
+          </div>
+        ) : (
+          <OptionControl key={section.key} option={section.option} sel={sel} index={index + 1} labelPlacement={labelPlacement} swatchDisplay={swatchDisplay} swatchPreview={previewShown} unavailable={unavailable} unavailableOrder={unavailableOrder} />
         ))
       )}
     </div>
@@ -789,9 +807,61 @@ function VariantOptionsAccordion({
     return s
   })
 
+  // Tick boxes sharing a group label: one section with a tick box per extra
+  // (lib/option-groups.ts), keyed by its first member so the open/closed state
+  // above keeps working by option id. Always openable - there is always a choice
+  // to make in it - and no auto-advance: a shopper ticking extras may want
+  // several, and closing the section on the first tick would fight them.
+  const renderGroup = (section: Extract<OptionSection<SvrOptionWithValues>, { kind: 'group' }>, n: number) => {
+    const open = openIds.has(section.key)
+    const panelId = `svr-acc-${section.key}`
+    const added = section.options.filter((o) => {
+      const pair = tickBoxValues(o)
+      return !!pair && sel.optionValues[o.id] === pair.on.id
+    }).length
+    const done = section.options.every((o) => !!sel.optionValues[o.id])
+    return (
+      <div key={section.key} style={{ border: '1px solid var(--color-border)', borderRadius: 8 }}>
+        <button
+          type="button" onClick={() => toggle(section.key)} aria-expanded={open} aria-controls={panelId}
+          data-cactus-hover-fg
+          style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem',
+            width: '100%', padding: '0.625rem 0.875rem', textAlign: 'left', background: 'var(--color-surface)', border: 'none',
+            color: 'var(--color-text)', fontFamily: 'inherit', borderRadius: open ? '7px 7px 0 0' : 7, cursor: 'pointer',
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', fontWeight: 600, fontSize: '0.875rem' }}>
+            <OptionNumber n={n} done={done} />
+            {section.label}
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+            <span data-cactus-hover-fg style={{ fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>
+              {added === 0 ? 'None added' : `${added} added`}
+            </span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden data-cactus-hover-fg style={{ color: 'var(--color-text-muted)', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform var(--dur-base, 0.15s)' }}>
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </span>
+        </button>
+        {open && (
+          <div id={panelId} style={{ padding: '0.75rem 0.875rem', borderTop: '1px solid var(--color-border)', borderRadius: '0 0 7px 7px', display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+            {section.options.map((option) => (
+              <OptionControl
+                key={option.id} option={option} sel={sel} hideLabel swatchDisplay={swatchDisplay} swatchPreview={swatchPreview} unavailable={unavailable} unavailableOrder={unavailableOrder}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    )
+  }
+
   return (
     <div style={{ display: 'grid', gap: '0.5rem' }}>
-      {options.map((option, index) => {
+      {optionSections(options).map((section, index) => {
+        if (section.kind === 'group') return renderGroup(section, index + 1)
+        const option = section.option
         // How many of this option's values the shopper can still reach given the
         // picks above it. A section with one or none has nothing left to decide -
         // its single value is already auto-chosen upstream (withAutoSelected) - so
@@ -1171,7 +1241,7 @@ function RalChoices({ option, parts, sel, chosen, beside, showPrices, markSale, 
               <RalChip
                 dot={shown ? shown.hex : RAL_WHEEL}
                 top={shown ? `RAL ${shown.code}` : custom.label}
-                bottom={shown ? shown.name : 'Any other colour'}
+                bottom={shown ? shown.name : null}
                 active={customChosen} available={available}
                 title={available ? `${custom.label} - any other RAL Classic colour` : unavailableTitle(custom)}
                 onSale={available && markSale && sel.valueOnSale(option.id, custom.id)}

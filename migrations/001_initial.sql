@@ -41,6 +41,10 @@ CREATE TABLE IF NOT EXISTS "svr_options" (
     -- A line of the owner's own words shown with the option's custom choice
     -- ("adds five working days"). Only the RAL type reads it. See 021.
     "custom_note" TEXT,
+    -- Tick-box options sharing a group label are drawn together as one section
+    -- of the picker under that label ("Optional extras"). Null draws the option
+    -- on its own. Only plain two-value tick boxes read it. See 022.
+    "group_label" TEXT,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "svr_options_pkey" PRIMARY KEY ("id"),
     CONSTRAINT "svr_options_product_id_fkey" FOREIGN KEY ("product_id") REFERENCES "shp_products"("id") ON DELETE CASCADE,

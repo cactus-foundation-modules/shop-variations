@@ -21,6 +21,9 @@ const PatchBody = z.object({
   // The owner's note beside the custom choice ("adds five working days"). Null,
   // or a blank box, clears it.
   customNote: z.string().max(160).nullable().optional(),
+  // The section a tick box is drawn in alongside others with the same label
+  // ("Optional extras"). Null, or a blank box, draws it on its own again.
+  groupLabel: z.string().max(60).nullable().optional(),
 })
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -50,11 +53,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   // in front of the swatches.
   const cardLabel = parsed.data.cardLabel?.trim()
   const customNote = parsed.data.customNote?.trim()
+  const groupLabel = parsed.data.groupLabel?.trim()
   await updateOption(id, {
     ...parsed.data,
     ...(name !== undefined ? { name, nameOverridden: true } : {}),
     ...(parsed.data.cardLabel !== undefined ? { cardLabel: cardLabel || null } : {}),
     ...(parsed.data.customNote !== undefined ? { customNote: customNote || null } : {}),
+    ...(parsed.data.groupLabel !== undefined ? { groupLabel: groupLabel || null } : {}),
   })
   return NextResponse.json({ ok: true })
 }

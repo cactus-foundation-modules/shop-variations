@@ -14,7 +14,8 @@ Adds product options to the Cactus shop:
   pills, colour swatches, or **image swatches** - a thumbnail per value, chosen
   or uploaded from the shared media library, for the choices a colour can't
   describe (a wood grain, a fabric weave, a printed pattern), a **tick box** for
-  a take-it-or-leave-it extra, or a **RAL colour** picker - a few suggested
+  a take-it-or-leave-it extra (give several the same group name and they show
+  as one "Optional extras" section, a box for each), or a **RAL colour** picker - a few suggested
   colours plus a Custom RAL choice that opens the whole RAL Classic chart, and
   can itself sit behind a tick box when paint is optional. A combination can
   also be marked **Image up front** and, where the 3D module is installed,

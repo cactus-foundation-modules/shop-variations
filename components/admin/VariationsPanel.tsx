@@ -36,6 +36,9 @@ type Option = {
   // The owner's note beside a RAL option's custom choice. Absent from an older
   // payload, which reads the same as no note.
   customNote?: string | null
+  // The section a plain tick box is drawn in alongside others with the same
+  // label on the storefront ("Optional extras"). Absent reads as none.
+  groupLabel?: string | null
   values: OptionValue[]
 }
 type VariantRow = {
@@ -416,6 +419,7 @@ export function VariationsPanel({ productId, columns = [], enabledPriceTypes = [
   const renameValue = (id: string, label: string) => patchAndRefresh(`/api/m/shop-variations/admin/option-values/${id}`, { label }, 'Could not rename that value.')
   const recolourValue = (id: string, swatch: string) => patchAndRefresh(`/api/m/shop-variations/admin/option-values/${id}`, { swatch }, 'Could not change that colour.')
   const setValueNeeds = (id: string, requiresValueIds: string[]) => patchAndRefresh(`/api/m/shop-variations/admin/option-values/${id}`, { requiresValueIds }, 'Could not save that rule.')
+  const setGroupLabel = (id: string, label: string) => patchAndRefresh(`/api/m/shop-variations/admin/options/${id}`, { groupLabel: label.trim() || null }, 'Could not save that group.')
   const setCustomNote = (id: string, note: string) => patchAndRefresh(`/api/m/shop-variations/admin/options/${id}`, { customNote: note.trim() || null }, 'Could not save that note.')
   const repictureValue = (id: string, swatch: string) => patchAndRefresh(`/api/m/shop-variations/admin/option-values/${id}`, { swatch }, 'Could not change that picture.')
 
@@ -1044,6 +1048,14 @@ export function VariationsPanel({ productId, columns = [], enabledPriceTypes = [
                     disabled={busy}
                   />
                 </div>
+                {opt.controlType === 'CHECKBOX' && tickBoxValues(opt) && (
+                  <TickBoxGroupControl
+                    key={opt.groupLabel ?? ''}
+                    option={opt} disabled={busy}
+                    suggestions={[...new Set(data.options.filter((o) => o.id !== opt.id && o.groupLabel).map((o) => o.groupLabel!.trim()))]}
+                    onSave={(label) => setGroupLabel(opt.id, label)}
+                  />
+                )}
                 {opt.controlType === 'RAL' && (
                   <RalCustomControls
                     key={opt.customNote ?? ''}
@@ -2104,6 +2116,40 @@ function RalCustomControls({ option, disabled, onAddCustom, onAddOff, onRemoveCu
           </p>
         </>
       )}
+    </div>
+  )
+}
+
+// Which section of the storefront picker a plain tick box sits in. Tick boxes
+// given the same group label are drawn together as one section under it - a
+// product with an ethernet port, frosted glass and wheels shows "Optional
+// extras" once, with a box for each, rather than three numbered sections of one
+// box apiece. Display only: each extra stays its own option, so its variations,
+// prices and stock are untouched. Blank draws the tick box on its own.
+function TickBoxGroupControl({ option, disabled, suggestions, onSave }: {
+  option: Option
+  disabled: boolean
+  suggestions: string[]
+  onSave: (label: string) => void
+}) {
+  const [label, setLabel] = useState(option.groupLabel ?? '')
+  const save = () => { if (label.trim() !== (option.groupLabel ?? '').trim()) onSave(label) }
+  const listId = `svr-group-${option.id}`
+  return (
+    <div style={{ marginTop: '0.625rem', paddingTop: '0.625rem', borderTop: '1px solid var(--color-border)', display: 'grid', gap: '0.375rem', fontSize: '0.8125rem' }}>
+      <label style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', color: 'var(--color-text-secondary)' }}>
+        Show in a group called
+        <input
+          value={label} maxLength={60} placeholder="Optional extras" disabled={disabled} list={suggestions.length > 0 ? listId : undefined}
+          onChange={(e) => setLabel(e.target.value)} onBlur={save}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save() } }}
+          style={{ padding: '0.25rem 0.5rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)', width: 200, fontSize: '0.8125rem', background: 'var(--color-bg)', color: 'var(--color-text)' }}
+        />
+        {suggestions.length > 0 && <datalist id={listId}>{suggestions.map((s) => <option key={s} value={s} />)}</datalist>}
+      </label>
+      <p style={{ margin: 0, color: 'var(--color-text-secondary)' }}>
+        Tick boxes with the same group name show together on the product page as one section, a box for each. Leave it blank to show this one on its own.
+      </p>
     </div>
   )
 }

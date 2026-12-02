@@ -65,6 +65,12 @@ export type SvrOption = {
   // other modules that build option objects of their own (test fixtures, the
   // modular configurator) keep compiling against this type unchanged.
   customNote?: string | null
+  // Tick-box options sharing a group label are drawn as one section of the
+  // picker under that label ("Optional extras"), a tick box per option. Only
+  // plain two-value tick boxes read it (see lib/option-groups.ts); null, or any
+  // other kind of option, draws on its own. Optional for the same reason as
+  // customNote.
+  groupLabel?: string | null
 }
 
 export type SvrOptionValue = {
