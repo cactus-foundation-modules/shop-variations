@@ -137,7 +137,10 @@ const activeTextStyle: CSSProperties = { color: 'var(--color-primary)', fontWeig
 // still a colour worth naming.
 function SwatchValue({ value, kind, resizing }: { value: CardOptionSummary['values'][number]; kind: CardOptionSummary['kind']; resizing?: ImageResizing }) {
   if (!value.swatch) return <span>{value.label}</span>
-  if (kind === 'image') {
+  // A picture on a colour-dot option: a RAL option's plain suggestion can carry a
+  // finish photograph (an oak effect, say) rather than a chart colour. Drawn as the
+  // picture it is - as a CSS background it would paint nothing at all.
+  if (kind === 'image' || /^https?:\/\//i.test(value.swatch)) {
     // Lazy, and not optional. A chip is 18px and weighs nothing on its own, but
     // a grid page carries one per colour per card - a 432-product collection
     // asked for about 2,600 of these at once, all eagerly, all to the same

@@ -582,12 +582,15 @@ export function useVariationSelection(slug: string | null, initial?: PackedVaria
   // which until a chart code is in the box. Named like the missing options, so
   // the locked button can say what it is waiting for.
   const customRal: Record<string, string> = {}
+  // The same settled custom colours as paint, by option id: what a 3D view on the
+  // page needs to show the booth in the colour typed in (see selection-broadcast).
+  const customColours: Record<string, string> = {}
   const missingRalNames: string[] = []
   for (const o of payload?.options ?? []) {
     const parts = ralOptionParts(o)
     if (!parts?.custom || optionValues[o.id] !== parts.custom.id) continue
     const check = checkCustomRal(parts, ralCodes[o.id])
-    if (check.ok) customRal[o.id] = check.colour.code
+    if (check.ok) { customRal[o.id] = check.colour.code; customColours[o.id] = check.colour.hex }
     else missingRalNames.push(`a ${o.name.toLowerCase()} code`)
   }
   const canAdd = !!payload && (!hasOptions || (allOptionsChosen && inStock)) && addonPricing.valid && missingRalNames.length === 0
@@ -611,6 +614,9 @@ export function useVariationSelection(slug: string | null, initial?: PackedVaria
   // selection is a fresh object each time) and lean on the broadcast's own
   // de-duplication to stay quiet.
   const chosenValueIdsKey = (payload?.options ?? []).map((o) => optionValues[o.id] ?? '').join('|')
+  // Same trick for the custom colours: one stable string rather than a fresh
+  // object every render.
+  const customColoursKey = JSON.stringify(customColours)
   useEffect(() => {
     publishVariantSelection({
       slug: slug ?? '',
@@ -618,8 +624,9 @@ export function useVariationSelection(slug: string | null, initial?: PackedVaria
       productId: variant?.childProductId ?? null,
       allOptionsChosen,
       chosenValueIds: chosenValueIdsKey.split('|').filter(Boolean),
+      customColours: JSON.parse(customColoursKey) as Record<string, string>,
     })
-  }, [slug, payload?.productId, variant?.childProductId, allOptionsChosen, chosenValueIdsKey])
+  }, [slug, payload?.productId, variant?.childProductId, allOptionsChosen, chosenValueIdsKey, customColoursKey])
 
   function add(quantity: number): boolean {
     if (!payload || !canAdd) return false

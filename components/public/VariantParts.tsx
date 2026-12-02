@@ -1110,6 +1110,13 @@ function OptInBox({ label, checked, locked, beside, onChange }: { label: string;
 // rather than typed in, so it only ever shows real RAL colours.
 const RAL_WHEEL = `conic-gradient(${['3020', '2004', '1023', '6018', '5015', '4008', '3020'].map((c) => findRal(c)?.hex ?? 'transparent').join(', ')})`
 
+// A chip's dot: a chart colour, the RAL wheel gradient, or - for a plain suggestion
+// such as an oak finish - a picture, which a bare url in `background` would not draw.
+function ralDotBackground(dot: string | null): string {
+  if (!dot) return 'transparent'
+  return /^https?:\/\//i.test(dot) ? `center / cover no-repeat url("${dot.replace(/"/g, '%22')}")` : dot
+}
+
 // One choice in a RAL option's row: a suggested colour or the custom chip. The
 // same pill shape, edge and tint as every other option on the page, with the code
 // over the name so a shopper holding a chart can match it by number.
@@ -1129,7 +1136,7 @@ function RalChip({ dot, top, bottom, active, available, title, onClick, onSale }
       }}
     >
       {active && <ChosenTick />}
-      <span aria-hidden style={{ width: 24, height: 24, borderRadius: 999, flexShrink: 0, border: dot ? '1px solid var(--color-border)' : '1px dashed var(--color-border)', background: dot ?? 'transparent' }} />
+      <span aria-hidden style={{ width: 24, height: 24, borderRadius: 999, flexShrink: 0, border: dot ? '1px solid var(--color-border)' : '1px dashed var(--color-border)', background: ralDotBackground(dot) }} />
       <span style={{ display: 'grid', lineHeight: 1.2 }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', textDecoration: available ? 'none' : 'line-through' }}>
           {top}
@@ -1222,7 +1229,7 @@ function RalChoices({ option, parts, sel, chosen, beside, showPrices, markSale, 
           return (
             <span key={v.id} style={wrap}>
               <RalChip
-                dot={colour?.hex ?? v.swatch ?? null}
+                dot={colour?.hex ?? v.swatchTiny ?? v.swatchSmall ?? v.swatch ?? null}
                 top={colour ? `RAL ${colour.code}` : v.label}
                 bottom={colour?.name ?? null}
                 active={active} available={available}

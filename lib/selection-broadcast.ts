@@ -42,6 +42,13 @@ export type VariantSelectionDetail = {
   // Charcoal", meaning given what you have already chosen - has nothing else to
   // go on. Empty while nothing is picked; a full set once everything is.
   chosenValueIds: string[]
+  // Colours the shopper has typed in rather than picked from a value, keyed by
+  // the option (svr_options id) they belong to, as '#rrggbb'. Today that is a RAL
+  // option's custom choice once a real chart code is in the box: the variation
+  // only says "any other RAL colour", so a consumer that draws the product (a 3D
+  // view) needs this to show the colour actually chosen. Empty when there are
+  // none; absent from a publisher older than this field, which reads the same.
+  customColours?: Record<string, string>
 }
 
 declare global {
