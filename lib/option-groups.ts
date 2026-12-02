@@ -6,7 +6,7 @@
 //
 // A group sits where its first member sits, and the rest of its members join it
 // wherever they are in the list. Pure and server-safe.
-import { tickBoxValues } from '@/modules/shop-variations/lib/selection-logic'
+import { tickBoxChoices, tickBoxValues } from '@/modules/shop-variations/lib/selection-logic'
 
 export type OptionSection<O> =
   | { kind: 'option'; key: string; option: O }
@@ -14,13 +14,27 @@ export type OptionSection<O> =
 
 type Groupable = { id: string; controlType: string; groupLabel?: string | null; values: { id: string; label: string }[] }
 
-// The label an option is grouped under, or null when it draws on its own. Only a
-// plain take-it-or-leave-it tick box can share a section: anything else has a
-// row of choices of its own to show, which a shared section has no room for.
+// The label an option is grouped under, or null when it draws on its own. A
+// tick box can share a section: a plain take-it-or-leave-it one, or one with
+// several extras behind it (tickBoxChoices - "No monitor", then a monitor or a
+// monitor with a webcam), whose choices open under its box only once ticked.
+// Anything else always has a row of choices to show, which a shared section has
+// no room for.
 export function groupLabelOf(option: Groupable): string | null {
   const label = option.groupLabel?.trim()
   if (!label) return null
-  return tickBoxValues(option) ? label : null
+  return tickBoxValues(option) || tickBoxChoices(option) ? label : null
+}
+
+// Whether a grouped extra has been added: its "with" half of a plain tick box, or
+// any choice but the "without" one of a tick box with choices. What the
+// accordion's "N added" counts.
+export function extraAdded(option: Groupable, chosen: string | undefined): boolean {
+  if (!chosen) return false
+  const pair = tickBoxValues(option)
+  if (pair) return chosen === pair.on.id
+  const multi = tickBoxChoices(option)
+  return !!multi && chosen !== multi.off.id
 }
 
 export function optionSections<O extends Groupable>(options: O[]): OptionSection<O>[] {

@@ -6,7 +6,7 @@ import { OPTIONS_AREA_CLASS } from '@/modules/shop-variations/lib/use-sticky-mob
 import { useVariationSelection } from '@/modules/shop-variations/lib/use-variation-selection'
 import { useProductSlug } from '@/modules/shop-variations/lib/use-product-slug'
 import { tickBoxChoices, tickBoxValues } from '@/modules/shop-variations/lib/selection-logic'
-import { optionSections, type OptionSection } from '@/modules/shop-variations/lib/option-groups'
+import { extraAdded, optionSections, type OptionSection } from '@/modules/shop-variations/lib/option-groups'
 import { checkCustomRal, ralOptionParts, type RalOptionParts } from '@/modules/shop-variations/lib/ral-option'
 import { RAL_CLASSIC, RAL_FAMILIES, findRal, ralLabel } from '@/modules/shop-variations/lib/ral-classic'
 import type { AddonValue, AddonFileValue } from '@/modules/shop-variations/lib/addon-pricing'
@@ -815,10 +815,7 @@ function VariantOptionsAccordion({
   const renderGroup = (section: Extract<OptionSection<SvrOptionWithValues>, { kind: 'group' }>, n: number) => {
     const open = openIds.has(section.key)
     const panelId = `svr-acc-${section.key}`
-    const added = section.options.filter((o) => {
-      const pair = tickBoxValues(o)
-      return !!pair && sel.optionValues[o.id] === pair.on.id
-    }).length
+    const added = section.options.filter((o) => extraAdded(o, sel.optionValues[o.id])).length
     const done = section.options.every((o) => !!sel.optionValues[o.id])
     return (
       <div key={section.key} style={{ border: '1px solid var(--color-border)', borderRadius: 8 }}>

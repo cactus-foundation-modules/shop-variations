@@ -1048,7 +1048,7 @@ export function VariationsPanel({ productId, columns = [], enabledPriceTypes = [
                     disabled={busy}
                   />
                 </div>
-                {opt.controlType === 'CHECKBOX' && tickBoxValues(opt) && (
+                {opt.controlType === 'CHECKBOX' && (tickBoxValues(opt) || tickBoxChoices(opt)) && (
                   <TickBoxGroupControl
                     key={opt.groupLabel ?? ''}
                     option={opt} disabled={busy}

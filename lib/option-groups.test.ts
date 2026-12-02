@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { groupLabelOf, optionSections } from '@/modules/shop-variations/lib/option-groups'
+import { extraAdded, groupLabelOf, optionSections } from '@/modules/shop-variations/lib/option-groups'
 
 const tick = (id: string, groupLabel: string | null, name = id) => ({
   id, name, controlType: 'CHECKBOX', groupLabel,
@@ -17,10 +17,29 @@ describe('groupLabelOf', () => {
     expect(groupLabelOf(tick('a', null))).toBeNull()
     expect(groupLabelOf(tick('a', '   '))).toBeNull()
   })
-  it('never groups an option that is not a plain two-value tick box', () => {
+  it('never groups an option that is not a tick box', () => {
     expect(groupLabelOf(pills('p', 'Optional extras'))).toBeNull()
+  })
+  it('groups a tick box with several extras behind it', () => {
     const three = { ...tick('m', 'Optional extras'), values: [{ id: '0', label: 'No module' }, { id: '1', label: 'White' }, { id: '2', label: 'Black' }] }
+    expect(groupLabelOf(three)).toBe('Optional extras')
+  })
+  it('never groups a three-value tick box with no "without" choice', () => {
+    const three = { ...tick('m', 'Optional extras'), values: [{ id: '0', label: 'Red' }, { id: '1', label: 'White' }, { id: '2', label: 'Black' }] }
     expect(groupLabelOf(three)).toBeNull()
+  })
+})
+
+describe('extraAdded', () => {
+  it('counts the "with" half of a plain tick box', () => {
+    expect(extraAdded(tick('a', 'x'), 'a-on')).toBe(true)
+    expect(extraAdded(tick('a', 'x'), 'a-off')).toBe(false)
+    expect(extraAdded(tick('a', 'x'), undefined)).toBe(false)
+  })
+  it('counts any choice but "without" on a tick box with choices', () => {
+    const three = { ...tick('m', 'x'), values: [{ id: '0', label: 'No Monitor' }, { id: '1', label: 'Monitor' }, { id: '2', label: 'Monitor with Webcam' }] }
+    expect(extraAdded(three, '2')).toBe(true)
+    expect(extraAdded(three, '0')).toBe(false)
   })
 })
 
