@@ -16,7 +16,7 @@
 // made the options turn up a beat after everything else.
 import { useEffect, useState } from 'react'
 import { computeAddonPricing, type AddonValue } from '@/modules/shop-variations/lib/addon-pricing'
-import { resolveVariant, isValueAvailable, isValueOutOfStock, isOptionVisible, withAutoSelected, withStrandedFilled, withTickBoxDefaults, optionalOff, unavailableWith, availableWith, availableWithPhrase, valueToOptionMap, valuePriceRange, optionAffectsPrice, valueOnSale, optionHasSale, previewVariants, type OptionSelection } from '@/modules/shop-variations/lib/selection-logic'
+import { resolveVariant, isValueAvailable, isValueOutOfStock, isOptionVisible, withAutoSelected, withStrandedFilled, withTickBoxDefaults, optionalOff, unavailableWith, availableWith, availableWithPhrase, valueToOptionMap, valuePriceRange, valueUplift, optionAffectsPrice, valueOnSale, optionHasSale, previewVariants, type OptionSelection } from '@/modules/shop-variations/lib/selection-logic'
 import { optionParamEntries, selectionValueIdsFromParams } from '@/modules/shop-variations/lib/url-selection'
 import { checkCustomRal, ralOptionParts } from '@/modules/shop-variations/lib/ral-option'
 import { ralLabel } from '@/modules/shop-variations/lib/ral-classic'
@@ -768,6 +768,9 @@ export function useVariationSelection(slug: string | null, initial?: PackedVaria
     // above it - so a control can print "from £246" under a choice that moves the
     // money. Null where nothing buyable carries it.
     valuePrice: (optionId: string, valueId: string) => (payload ? valuePriceRange(payload, optionValues, optionId, valueId) : null),
+    // What taking one value instead of another adds, given everything else picked
+    // so far - the "+£178" on an extra's tick box. See valueUplift.
+    valueUplift: (optionId: string, fromValueId: string, toValueId: string) => (payload ? valueUplift(payload, optionValues, optionId, fromValueId, toValueId) : null),
     // Whether this option's values differ in price at all. False means every
     // choice starts from the same figure, and a price under each one would be
     // four copies of the same number.

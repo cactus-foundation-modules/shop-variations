@@ -219,6 +219,55 @@ export function valuePriceRange(
   return min === Infinity ? null : { min, max }
 }
 
+// What choosing `toValueId` instead of `fromValueId` on one option adds to the
+// price, as a range over the combinations still open. Each buyable variant
+// carrying `fromValueId` is paired with its twin carrying `toValueId` and the
+// same value on every OTHER option, so the figure is the extra's own cost and
+// nothing else - "+£178 for an ethernet port", not the price of a booth that
+// happens to have one. Only variants agreeing with every pick already made on
+// the other options count, so once the shopper has settled the rest it narrows
+// to one figure. Null where no pair exists (the extra is never sold alongside
+// the current picks, or every variant differs elsewhere too).
+//
+// Unlike valuePriceRange this reads picks BELOW the option as well as above it:
+// it answers "what does ticking this add to what I have now", which is a
+// question about the whole combination, not about the order options are asked.
+export function valueUplift(
+  payload: VariantSelectorPayload,
+  selection: OptionSelection,
+  optionId: string,
+  fromValueId: string,
+  toValueId: string,
+): { min: number; max: number } | null {
+  const v2o = valueToOptionMap(payload)
+  const others = payload.options.filter((o) => o.id !== optionId)
+  const key = (v: VariantSelectorVariant) => others.map((o) => variantValueForOption(v, o.id, v2o) ?? '').join('|')
+  const agrees = (v: VariantSelectorVariant) => others.every((o) => {
+    const pick = selection[o.id]
+    return !pick || variantAnswersTo(v, o.id, pick, v2o)
+  })
+  const withExtra = new Map<string, number>()
+  for (const v of payload.variants) {
+    if (!isBuyable(payload, v) || !agrees(v)) continue
+    if (variantValueForOption(v, optionId, v2o) !== toValueId) continue
+    const k = key(v)
+    const prev = withExtra.get(k)
+    if (prev == null || v.price < prev) withExtra.set(k, v.price)
+  }
+  let min = Infinity
+  let max = -Infinity
+  for (const v of payload.variants) {
+    if (!isBuyable(payload, v) || !agrees(v)) continue
+    if (variantValueForOption(v, optionId, v2o) !== fromValueId) continue
+    const twin = withExtra.get(key(v))
+    if (twin == null) continue
+    const d = twin - v.price
+    if (d < min) min = d
+    if (d > max) max = d
+  }
+  return min === Infinity ? null : { min, max }
+}
+
 // Whether picking a given option value could land the shopper on a reduced
 // price: some buyable combination that carries it, and agrees with every pick
 // made ABOVE it, is on offer. Same directional filter as valuePriceRange, and

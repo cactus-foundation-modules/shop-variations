@@ -185,6 +185,20 @@ function valuePriceHint(sel: ReturnType<typeof useVariationSelection>, optionId:
   return <>{varies ? 'from ' : ''}<TaxViewMoney amount={range.min} view={sel.taxView} format={(n) => moneyShort(n, sel.currencySymbol)} /></>
 }
 
+// The extra's own cost against going without it ("+£178"), for a tick box and
+// for each choice of a tick box with several. A single figure once the rest of
+// the combination pins it; "from +£X" where it still depends on choices to come.
+// Null where there is no like-for-like pair to compare, and the caller falls
+// back to the plain price hint.
+function upliftHint(sel: ReturnType<typeof useVariationSelection>, optionId: string, offId: string, onId: string): ReactNode | null {
+  const range = sel.valueUplift(optionId, offId, onId)
+  if (!range) return null
+  const varies = range.max - range.min > 0.005
+  if (!varies && Math.abs(range.min) <= 0.005) return null
+  const sign = range.min < 0 ? '-' : '+'
+  return <>{varies ? 'from ' : ''}{sign}<TaxViewMoney amount={Math.abs(range.min)} view={sel.taxView} format={(n) => moneyShort(n, sel.currencySymbol)} /></>
+}
+
 function valuePriceHintText(sel: ReturnType<typeof useVariationSelection>, optionId: string, valueId: string, side: TaxViewSide): string | null {
   const range = sel.valuePrice(optionId, valueId)
   if (!range) return null
@@ -1503,7 +1517,14 @@ export function OptionControl({ option, sel, index, labelPlacement = 'above', hi
     const offRange = showPrices && offAvailable ? sel.valuePrice(option.id, off.id) : null
     const pinned = (r: { min: number; max: number } | null) => !!r && r.max - r.min <= 0.005
     const delta = onRange && offRange && pinned(onRange) && pinned(offRange) ? onRange.min - offRange.min : null
+    // Preferred: the like-for-like difference against the rest of the current
+    // combination (upliftHint), which is a single "+£178" as soon as the other
+    // extras sit at their defaults, whatever is still open elsewhere. The two
+    // older readings stay as fallbacks for a product whose variants do not pair
+    // up option-for-option.
+    const uplift = showPrices && onAvailable && offAvailable ? upliftHint(sel, option.id, off.id, on.id) : null
     const priceLine = !showPrices || !onAvailable ? null
+      : uplift != null ? uplift
       : delta != null
         ? (Math.abs(delta) <= 0.005 ? null : <>{delta > 0 ? '+' : '-'}<TaxViewMoney amount={Math.abs(delta)} view={sel.taxView} format={(n) => moneyShort(n, sel.currencySymbol)} /></>)
         : valuePriceHint(sel, option.id, on.id)
@@ -1665,7 +1686,9 @@ export function OptionControl({ option, sel, index, labelPlacement = 'above', hi
           const subLabel = swatchOnly ? null
             : !available ? (note || unavailableWord(v))
             : active ? 'Selected'
-            : showPrices ? valuePriceHint(sel, option.id, v.id)
+            // A choice inside a tick box with several ("Monitor" / "Monitor with
+            // webcam") is an extra too, so it says what it adds over going without.
+            : showPrices ? ((multi && multiOffAvailable ? upliftHint(sel, option.id, multi.off.id, v.id) : null) ?? valuePriceHint(sel, option.id, v.id))
             : null
           // The out-of-reach line for the swatch-only chip: the same wording the
           // pill prints, under the name it already shows there. Only the
