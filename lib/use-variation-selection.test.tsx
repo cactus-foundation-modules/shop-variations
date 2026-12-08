@@ -136,4 +136,47 @@ describe('useVariationSelection part-made preview', () => {
     expect(last?.variantImages).toEqual([])
     expect(last?.previewChildIds).toEqual([])
   })
+
+  // Size, then a power-module tick box. The box fills itself with "without" on an
+  // untouched page, and that answer alone must not count as the shopper choosing:
+  // the page opens on the owner's gallery, not the matrix's first photographed row.
+  function withTickBox(): VariantSelectorPayload {
+    const v = (id: string, ids: string[], imageUrls: string[]) => ({
+      id, childProductId: `child-${id}`, optionValueIds: ids, enabled: true, inStock: true,
+      price: 100, compareAtPrice: null, retailPrice: null, imageUrls,
+    })
+    return {
+      productId: 'p', productName: 'Table', basePrice: 100, baseImages: [{ url: '/room.jpg', alt: '' }], addons: [],
+      options: [
+        { id: 'S', name: 'Size', controlType: 'PILL', requiresPreviousOption: false, values: [
+          { id: 'S1', label: '180cm', slug: '180', swatch: null },
+          { id: 'S2', label: '240cm', slug: '240', swatch: null },
+        ] },
+        { id: 'P', name: 'Power', controlType: 'CHECKBOX', requiresPreviousOption: false, values: [
+          { id: 'P0', label: 'No Module', slug: 'none', swatch: null },
+          { id: 'P1', label: 'Power Module', slug: 'power', swatch: null },
+        ] },
+      ],
+      variants: [
+        v('a', ['S1', 'P0'], ['/180-none.jpg']), v('b', ['S1', 'P1'], []),
+        v('c', ['S2', 'P0'], ['/240-none.jpg']), v('d', ['S2', 'P1'], []),
+      ],
+    } as unknown as VariantSelectorPayload
+  }
+
+  it('an untouched tick box does not stand in for a pick', async () => {
+    await mount({ payload: withTickBox(), currencySymbol: '£' })
+    expect(last?.optionValues.P).toBe('P0')
+    expect(last?.variantImages).toEqual([])
+    expect(last?.previewChildIds).toEqual([])
+    expect(last?.image).toBe('/room.jpg')
+  })
+
+  it('a real pick still previews, with the box’s "without" counted alongside it', async () => {
+    const slug = await mount({ payload: withTickBox(), currencySymbol: '£' })
+    await act(async () => { setOptionValue(slug, 'S', 'S2') })
+    // Size plus the defaulted box answers every option, so this resolves outright.
+    expect(last?.variant?.id).toBe('c')
+    expect(last?.image).toBe('/240-none.jpg')
+  })
 })

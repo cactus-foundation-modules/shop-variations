@@ -468,7 +468,14 @@ export function useVariationSelection(slug: string | null, initial?: PackedVaria
   // has been picked so far, in matrix order (see previewVariants). Empty with
   // nothing picked and once a whole combination resolves, so the opening view and
   // the chosen variant's own view are both exactly what they were.
-  const previewCandidates = payload && !variant ? previewVariants(payload, optionValues) : []
+  //
+  // Gated on the shopper's OWN picks, the same gate the auto-settling above uses.
+  // `optionValues` also carries the tick boxes' "without" answers, filled in on an
+  // untouched page, and on its own that one answer is enough to make every
+  // variation without the extra a "candidate" - so a page nobody had touched
+  // opened on the first row of the matrix (a finish the owner never put up
+  // front) instead of the gallery the owner arranged.
+  const previewCandidates = payload && !variant && Object.keys(rawOptionValues).length > 0 ? previewVariants(payload, optionValues) : []
   // The first of them with photographs of its own stands in for the variant
   // until the rest of the options are answered: pick "Walnut" and the stage shows
   // walnut, rather than holding the opening picture until the size is chosen too.
