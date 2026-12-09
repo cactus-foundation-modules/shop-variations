@@ -12,6 +12,7 @@
 // parameters. Pure functions, no 'use client': both halves import this.
 import type { VariantSelectorPayload } from '@/modules/shop-variations/lib/types'
 import { type OptionSelection } from '@/modules/shop-variations/lib/selection-logic'
+import { ralOptionParts } from '@/modules/shop-variations/lib/ral-option'
 
 // An option's parameter name. Mirrors how value slugs look (lowercase,
 // hyphenated) so the pair reads as one convention. Accents fold to their bare
@@ -73,6 +74,59 @@ export function optionParamEntries(
     entries.push([key, slug])
   }
   return entries
+}
+
+// A RAL option's custom code travels beside its pick, in a parameter of its
+// own: `?exterior=custom-ral-colour&exterior-ral=5015`. The pick alone only says
+// "any other RAL colour", so without this a refresh or a shared link lost the
+// colour the shopper settled on. Never written for an option whose own key
+// collides with another option's parameter name.
+const RAL_PARAM_SUFFIX = '-ral'
+const RAL_CODE = /^\d{4}$/
+
+function ralParamKeys(payload: VariantSelectorPayload) {
+  const optionKeys = optionsByParamKey(payload)
+  const out: Array<[key: string, option: VariantSelectorPayload['options'][number]]> = []
+  for (const [key, option] of optionKeys) {
+    if (option.controlType !== 'RAL') continue
+    const ralKey = `${key}${RAL_PARAM_SUFFIX}`
+    if (optionKeys.has(ralKey)) continue
+    out.push([ralKey, option])
+  }
+  return out
+}
+
+// The writes that make the URL carry each RAL option's custom code: the code
+// while that option's custom choice is picked and the code is four digits,
+// null (remove the parameter) otherwise. Chart validity is not checked here -
+// the reader checks it, and a half-typed code is never four digits anyway.
+export function ralParamEntries(
+  payload: VariantSelectorPayload,
+  optionValues: OptionSelection,
+  ralCodes: Record<string, string>,
+): Array<[key: string, code: string | null]> {
+  return ralParamKeys(payload).map(([key, option]) => {
+    const valueId = optionValues[option.id]
+    const code = ralCodes[option.id]
+    const keep = !!valueId && ralOptionParts(option)?.custom?.id === valueId && !!code && RAL_CODE.test(code)
+    return [key, keep ? code : null]
+  })
+}
+
+// Read the custom codes back out of a link, keyed by option id. Only four-digit
+// codes are taken; whether the code is on the chart (and not a suggestion) is
+// for checkCustomRal to say when the selection is read.
+export function ralCodesFromParams(
+  payload: VariantSelectorPayload,
+  searchParams: Record<string, string | string[] | undefined>,
+): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const [key, option] of ralParamKeys(payload)) {
+    const raw = searchParams[key]
+    const wanted = typeof raw === 'string' ? raw : Array.isArray(raw) ? raw[0] : undefined
+    if (wanted && RAL_CODE.test(wanted)) out[option.id] = wanted
+  }
+  return out
 }
 
 // The query string for a set of picks, in the order the options are displayed:

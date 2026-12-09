@@ -17,7 +17,7 @@
 import { useEffect, useState } from 'react'
 import { computeAddonPricing, type AddonValue } from '@/modules/shop-variations/lib/addon-pricing'
 import { resolveVariant, isValueAvailable, isValueOutOfStock, isOptionVisible, withAutoSelected, withStrandedFilled, withTickBoxDefaults, optionalOff, unavailableWith, availableWith, availableWithPhrase, valueToOptionMap, valuePriceRange, valueUplift, optionAffectsPrice, valueOnSale, optionHasSale, previewVariants, type OptionSelection } from '@/modules/shop-variations/lib/selection-logic'
-import { optionParamEntries, selectionValueIdsFromParams } from '@/modules/shop-variations/lib/url-selection'
+import { optionParamEntries, ralCodesFromParams, ralParamEntries, selectionValueIdsFromParams } from '@/modules/shop-variations/lib/url-selection'
 import { checkCustomRal, ralOptionParts } from '@/modules/shop-variations/lib/ral-option'
 import { ralLabel } from '@/modules/shop-variations/lib/ral-classic'
 import { addToCart } from '@/modules/shop/components/public/cart'
@@ -128,12 +128,12 @@ function applyOpeningSelection(entry: Entry, bootstrap?: VariationBootstrap): bo
   }
   const known = new Set(entry.payload.options.flatMap((o) => o.values.map((v) => v.id)))
   const fromBootstrap = bootstrap?.preselectOptionValueIds?.filter((id) => known.has(id))
-  const ids =
-    fromBootstrap && fromBootstrap.length > 0
-      ? fromBootstrap
-      : selectionValueIdsFromParams(entry.payload, searchParamsFromLocation())
+  const params = fromBootstrap && fromBootstrap.length > 0 ? null : searchParamsFromLocation()
+  const ids = params ? selectionValueIdsFromParams(entry.payload, params) : fromBootstrap!
   if (ids.length === 0) return false
   entry.optionValues = optionValuesFromValueIds(entry.payload, ids)
+  const codes = bootstrap?.preselectRalCodes ?? (params ? ralCodesFromParams(entry.payload, params) : {})
+  if (Object.keys(codes).length > 0) entry.ralCodes = { ...codes, ...entry.ralCodes }
   entry.openingSettled = true
   return true
 }
@@ -151,6 +151,7 @@ function seededEntry(slug: string, bootstrap: VariationBootstrap): Entry {
   entry.seeded = true
   if (bootstrap.preselectOptionValueIds && bootstrap.preselectOptionValueIds.length > 0) {
     entry.optionValues = optionValuesFromValueIds(bootstrap.payload, bootstrap.preselectOptionValueIds)
+    if (bootstrap.preselectRalCodes) entry.ralCodes = { ...bootstrap.preselectRalCodes }
     entry.openingSettled = true
   }
   return entry
@@ -225,7 +226,7 @@ function seedVariationSelection(slug: string, packed: PackedVariationBootstrap):
   // Carry over anything an unseeded island already collected for this slug.
   if (existing) {
     entry.addonValues = existing.addonValues
-    entry.ralCodes = existing.ralCodes
+    entry.ralCodes = { ...entry.ralCodes, ...existing.ralCodes }
     entry.optionalOpened = existing.optionalOpened
     entry.resetEpoch = existing.resetEpoch
     for (const cb of existing.subs) entry.subs.add(cb)
@@ -268,6 +269,10 @@ function syncSelectionToUrl(entry: Entry): void {
       if (valueSlug) url.searchParams.set(key, valueSlug)
       else url.searchParams.delete(key)
     }
+    for (const [key, code] of ralParamEntries(entry.payload, entry.optionValues, entry.ralCodes)) {
+      if (code) url.searchParams.set(key, code)
+      else url.searchParams.delete(key)
+    }
     const next = url.toString()
     if (next !== window.location.href) window.history.replaceState(window.history.state, '', next)
   } catch {
@@ -308,12 +313,15 @@ export function resetOptionValues(slug: string): void {
   syncSelectionToUrl(entry)
 }
 
-// The custom RAL code behind one option's custom choice. Not part of the URL or
-// the variant: it is a detail of the line, carried to the basket as meta.
+// The custom RAL code behind one option's custom choice. Not part of the
+// variant - it is a detail of the line, carried to the basket as meta - but it
+// does go in the URL beside the pick (`exterior-ral=5015`, see url-selection.ts),
+// so a refresh or a shared link keeps the colour.
 export function setRalCode(slug: string, optionId: string, code: string): void {
   const entry = getEntry(slug)
   entry.ralCodes = { ...entry.ralCodes, [optionId]: code }
   notify(entry)
+  syncSelectionToUrl(entry)
 }
 
 // Tick or untick an opt-in option's box (optional RAL, multi-choice tick box).

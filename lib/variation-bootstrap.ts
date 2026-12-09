@@ -16,7 +16,7 @@ import { cache } from 'react'
 import { getShopConfigCached } from '@/modules/shop/lib/config'
 import { currentProductPageSearchParams } from '@/modules/shop/lib/product-page-params'
 import { getVariantSelectorPayloadBySlug } from '@/modules/shop-variations/lib/variants-service'
-import { selectionValueIdsFromParams } from '@/modules/shop-variations/lib/url-selection'
+import { ralCodesFromParams, selectionValueIdsFromParams } from '@/modules/shop-variations/lib/url-selection'
 import { packVariationBootstrap, type PackedVariationBootstrap } from '@/modules/shop-variations/lib/variation-bootstrap-pack'
 import type { VariationBootstrap } from '@/modules/shop-variations/lib/types'
 
@@ -74,8 +74,9 @@ export const getVariationBootstrap = cache(async (slug: string): Promise<Variati
   // carries are passed on, so a stale or foreign id can never seed a pick the
   // controls have no value for. Absent otherwise.
   let preselect = currentPreselectOptionValues()
+  const searchParams = currentProductPageSearchParams()
+  const preselectRalCodes = searchParams ? ralCodesFromParams(payload, searchParams) : {}
   if (!preselect || preselect.length === 0) {
-    const searchParams = currentProductPageSearchParams()
     const fromParams = searchParams ? selectionValueIdsFromParams(payload, searchParams) : []
     if (fromParams.length > 0) preselect = fromParams
   }
@@ -85,6 +86,7 @@ export const getVariationBootstrap = cache(async (slug: string): Promise<Variati
     payload,
     currencySymbol: config.currencySymbol,
     ...(preselectOptionValueIds && preselectOptionValueIds.length > 0 ? { preselectOptionValueIds } : {}),
+    ...(Object.keys(preselectRalCodes).length > 0 ? { preselectRalCodes } : {}),
   }
 })
 

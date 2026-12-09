@@ -154,6 +154,7 @@ export type PackedSelectorVariants = {
 export type PackedVariationBootstrap = {
   currencySymbol: string
   preselectOptionValueIds?: string[]
+  preselectRalCodes?: Record<string, string>
   // The payload exactly as built, less its variations, which travel beside it.
   payload: Omit<VariantSelectorPayload, 'variants'>
   variants: PackedSelectorVariants
@@ -464,6 +465,7 @@ export function packVariationBootstrap(bootstrap: VariationBootstrap): PackedVar
   return {
     currencySymbol: bootstrap.currencySymbol,
     ...(bootstrap.preselectOptionValueIds !== undefined ? { preselectOptionValueIds: bootstrap.preselectOptionValueIds } : {}),
+    ...(bootstrap.preselectRalCodes !== undefined ? { preselectRalCodes: bootstrap.preselectRalCodes } : {}),
     payload: payloadWithoutVariants,
     variants: packSelectorVariants(variants, payloadWithoutVariants.options),
   }
@@ -484,6 +486,7 @@ export function unpackVariationBootstrap(packed: PackedVariationBootstrap): Vari
     payload: { ...packed.payload, variants: unpackSelectorVariants(packed.variants, packed.payload.options) },
     currencySymbol: packed.currencySymbol,
     ...(packed.preselectOptionValueIds !== undefined ? { preselectOptionValueIds: packed.preselectOptionValueIds } : {}),
+    ...(packed.preselectRalCodes !== undefined ? { preselectRalCodes: packed.preselectRalCodes } : {}),
   }
   unpackedByPacked.set(packed, unpacked)
   return unpacked

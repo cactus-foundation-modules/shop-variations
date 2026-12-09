@@ -411,4 +411,8 @@ export type VariationBootstrap = {
   // gallery already showing. Absent on a normal product page, which opens with
   // nothing chosen (see selection-logic).
   preselectOptionValueIds?: string[]
+  // Custom RAL codes a shared link names (`?exterior-ral=5015`), keyed by option
+  // id, read on the server so the code box and swatch render filled in the first
+  // HTML. Absent when the link names none.
+  preselectRalCodes?: Record<string, string>
 }
