@@ -1092,11 +1092,61 @@ function ValuePreview({ src, colour }: { src?: string; colour?: string }) {
   return <span className="svr-peek-pv" aria-hidden style={{ width: 160, height: 90, display: 'block', borderRadius: 4, background: colour, border: '1px solid var(--color-border)' }} />
 }
 
-// The box an opt-in option opens on: an optional RAL option ("Choose a RAL
-// colour") or a tick box with several choices behind it ("Add Power Data
-// Module"). Unticked, the option's "without" value stands; ticked, its choices
-// are drawn underneath for the shopper to pick one. Locked ticked where no
-// "without" variation can be had with the picks above it.
+// One tick box standing for one extra: the whole of a plain take-it-or-leave-it
+// option, or one of the boxes of a tick box with several extras (where ticking
+// one clears the others - the caller's onChange decides that, not this). The
+// same edge and tint the pills use, so a ticked extra reads as chosen in the same
+// language as every other pick on the page, and a dashed edge says "not on offer
+// here" before the line underneath does. `picture` is the extra's own photo where
+// it has one (a white module, a black one), drawn small beside the name.
+function TickChoice({ label, ticked, locked, title, note, priceLine, onSale, beside, spaced = false, picture, onChange }: {
+  label: string; ticked: boolean; locked: boolean; title?: string; note: string | null; priceLine: React.ReactNode; onSale: boolean
+  beside: boolean; spaced?: boolean; picture?: string | null; onChange: (checked: boolean) => void
+}) {
+  return (
+    <label
+      title={title}
+      style={{
+        display: 'inline-flex', alignItems: 'center', gap: '0.5rem',
+        padding: '0.375rem 0.75rem', boxSizing: 'border-box', borderRadius: 8,
+        border: `2px ${locked && !ticked ? 'dashed' : 'solid'} ${ticked ? 'var(--color-primary)' : 'var(--color-border)'}`,
+        background: ticked
+          ? 'color-mix(in srgb, var(--color-primary) 16%, var(--color-surface))'
+          : 'var(--color-surface)',
+        color: locked && !ticked ? 'var(--color-text-muted)' : 'var(--color-text)',
+        cursor: locked ? 'not-allowed' : 'pointer',
+        fontSize: '0.875rem',
+        ...(beside ? { verticalAlign: 'top' as const } : null),
+        // Inline layout (the beside path) ignores the row's gap, so a box that
+        // shares a line with others spaces itself.
+        ...(spaced ? { marginRight: '0.5rem', marginBottom: '0.5rem' } : null),
+      }}
+    >
+      <input
+        type="checkbox" checked={ticked} disabled={locked}
+        onChange={(e) => onChange(e.target.checked)}
+        style={{ width: 18, height: 18, margin: 0, accentColor: 'var(--color-primary)', cursor: 'inherit', flexShrink: 0 }}
+      />
+      {picture && <SwatchImg src={picture} style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover', display: 'block', border: '1px solid var(--color-border)', flexShrink: 0 }} />}
+      <span style={{ display: 'grid', lineHeight: 1.2 }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+          <span style={{ textDecoration: note ? 'line-through' : 'none' }}>{label}</span>
+          {onSale && <SaleBadge />}
+        </span>
+        {(note || priceLine) && (
+          <span data-cactus-hover-fg="inherit" style={{ fontSize: '0.75rem', fontWeight: note ? 600 : 400, color: 'var(--color-text-muted)' }}>
+            {note ?? priceLine}
+          </span>
+        )}
+      </span>
+    </label>
+  )
+}
+
+// The box an optional RAL option opens on ("Choose a RAL colour"). Unticked, the
+// option's "without" value stands; ticked, the colours are drawn underneath for
+// the shopper to pick one. Locked ticked where no "without" variation can be had
+// with the picks above it.
 function OptInBox({ label, checked, locked, beside, onChange }: { label: string; checked: boolean; locked: boolean; beside: boolean; onChange: (on: boolean) => void }) {
   return (
     <label
@@ -1184,10 +1234,11 @@ function RalChoices({ option, parts, sel, chosen, beside, showPrices, markSale, 
 }) {
   const code = sel.ralCodes[option.id] ?? ''
   const check = checkCustomRal(parts, code)
-  // Which family of the chart is open. Follows a typed code to its own family,
-  // so the swatch the shopper just named is on screen; otherwise the shopper's
-  // own pick of tab, starting on the greys (where most frames and legs live).
-  const [familyPick, setFamilyPick] = useState('7')
+  // Which family of the chart is open. None to begin with: the shopper picks a
+  // family first and only then sees its colours, rather than landing on a wall
+  // of greys they may have no interest in. Follows a typed code to its own
+  // family, so the swatch the shopper just named is on screen.
+  const [familyPick, setFamilyPick] = useState<string | null>(null)
   const [hovered, setHovered] = useState<string | null>(null)
   const typedFamily = check.ok ? check.colour.code[0] : null
   const [followed, setFollowed] = useState<string | null>(null)
@@ -1201,9 +1252,8 @@ function RalChoices({ option, parts, sel, chosen, beside, showPrices, markSale, 
   const custom = parts.custom
   const customChosen = !!custom && chosen === custom.id
   const suggestedCodes = new Set(parts.suggestions.flatMap((s) => (s.colour ? [s.colour.code] : [])))
-  const chart = RAL_CLASSIC.filter((c) => c.code[0] === family && !suggestedCodes.has(c.code))
+  const chart = family ? RAL_CLASSIC.filter((c) => c.code[0] === family && !suggestedCodes.has(c.code)) : []
   const hoveredColour = hovered ? findRal(hovered) : null
-  const customPrice = custom && showPrices && sel.isAvailable(option.id, custom.id) ? valuePriceHint(sel, option.id, custom.id) : null
   const panelId = `svr-ral-${option.id}`
   const inputId = `svr-ral-code-${option.id}`
   const errorText = code.length < 4 || check.ok ? null
@@ -1273,69 +1323,78 @@ function RalChoices({ option, parts, sel, chosen, beside, showPrices, markSale, 
       </div>
       {customChosen && custom && (
         <div id={panelId} role="group" aria-label={`${custom.label} colour`} style={{ marginTop: '0.75rem', border: '2px solid var(--color-primary)', borderRadius: 12, padding: '0.75rem', display: 'grid', gap: '0.625rem', clear: 'both' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <label htmlFor={inputId} style={{ fontWeight: 600, fontSize: '0.875rem' }}>{custom.label} colour</label>
-            {(customPrice || option.customNote) && (
-              <span style={{ fontSize: '0.75rem', padding: '0.125rem 0.5rem', borderRadius: 6, background: 'var(--color-bg-subtle)', color: 'var(--color-text-muted)' }}>
-                {customPrice}{customPrice && option.customNote ? ' · ' : ''}{option.customNote}
-              </span>
-            )}
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', flexWrap: 'wrap' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'stretch', border: '1px solid var(--color-border)', borderRadius: 6, overflow: 'hidden', height: 38 }}>
-              <span aria-hidden style={{ display: 'inline-flex', alignItems: 'center', padding: '0 0.625rem', fontSize: '0.875rem', color: 'var(--color-text-muted)', background: 'var(--color-bg-subtle)', borderRight: '1px solid var(--color-border)' }}>RAL</span>
-              <input
-                id={inputId} value={code} inputMode="numeric" maxLength={4} placeholder="5015" autoComplete="off"
-                aria-describedby={errorText ? `${inputId}-err` : undefined} aria-invalid={!!errorText}
-                onChange={(e) => sel.setRalCode(option.id, e.target.value.replace(/\D/g, '').slice(0, 4))}
-                style={{ border: 'none', outline: 'none', width: 72, padding: '0 0.625rem', fontSize: '0.9375rem', fontFamily: 'var(--font-mono, monospace)', background: 'var(--color-surface)', color: 'var(--color-text)' }}
-              />
-            </span>
-            <span aria-hidden style={{ width: 38, height: 38, borderRadius: 6, border: check.ok ? '1px solid var(--color-border)' : '1px dashed var(--color-border)', background: check.ok ? check.colour.hex : 'transparent' }} />
-            <span aria-live="polite" style={{ fontSize: '0.875rem', color: check.ok ? 'var(--color-text)' : 'var(--color-text-muted)' }}>
-              {check.ok ? check.colour.name : code.length < 4 ? 'Type a code, or pick one below' : ''}
-            </span>
-          </div>
-          {errorText && <p id={`${inputId}-err`} role="alert" style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--color-destructive-hover)' }}>{errorText}</p>}
-          <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: '0.625rem', display: 'grid', gap: '0.5rem' }}>
-            <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>Or pick from the chart</span>
-            <div role="group" aria-label="Colour family" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.375rem' }}>
-              {RAL_FAMILIES.map((f) => (
+          <span style={{ fontWeight: 600, fontSize: '0.875rem' }}>{custom.label} colour</span>
+          {option.customNote && <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>{option.customNote}</span>}
+          {/* The chart first: most shoppers browse for a colour rather than
+              arrive holding a code. Each family's tab is edged in one of its own
+              colours (RAL_FAMILIES' samples) and tinted with it once open. */}
+          <div role="group" aria-label="Colour family" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+            {RAL_FAMILIES.map((f) => {
+              const hexes = f.samples.map((c) => findRal(c)?.hex ?? 'var(--color-border)')
+              const open = family === f.digit
+              return (
                 <button
-                  key={f.digit} type="button" aria-pressed={family === f.digit} onClick={() => setFamilyPick(f.digit)} data-cactus-unstyled=""
+                  key={f.digit} type="button" aria-pressed={open} onClick={() => setFamilyPick(f.digit)} data-cactus-unstyled=""
                   style={{
-                    padding: '0.25rem 0.625rem', borderRadius: 999, fontSize: '0.75rem', cursor: 'pointer', fontFamily: 'inherit',
-                    border: `1px solid ${family === f.digit ? 'var(--color-text-muted)' : 'var(--color-border)'}`,
-                    background: family === f.digit ? 'var(--color-bg-subtle)' : 'transparent',
-                    color: family === f.digit ? 'var(--color-text)' : 'var(--color-text-muted)',
+                    padding: '0.4375rem 0.875rem', borderRadius: 999, fontSize: '0.875rem', cursor: 'pointer', fontFamily: 'inherit',
+                    borderWidth: 2, borderStyle: 'solid',
+                    // Two samples split the edge diagonally (top and left, then
+                    // bottom and right), so one half shows on either theme.
+                    borderColor: hexes.length > 1 ? `${hexes[0]} ${hexes[1]} ${hexes[1]} ${hexes[0]}` : hexes[0],
+                    background: open ? `color-mix(in srgb, ${hexes[hexes.length - 1]} 18%, var(--color-surface))` : 'var(--color-surface)',
+                    color: 'var(--color-text)', fontWeight: open ? 600 : 400,
                   }}
                 >
                   {f.label}
                 </button>
-              ))}
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(34px, 1fr))', gap: '0.5rem' }} onMouseLeave={() => setHovered(null)}>
-              {chart.map((c) => {
-                const on = check.ok && check.colour.code === c.code
-                return (
-                  <button
-                    key={c.code} type="button" aria-pressed={on} aria-label={ralLabel(c)} title={ralLabel(c)} data-cactus-unstyled=""
-                    onMouseEnter={() => setHovered(c.code)} onFocus={() => setHovered(c.code)}
-                    onClick={() => pickCustomCode(c.code)}
-                    style={{
-                      width: '100%', aspectRatio: '1', padding: 0, borderRadius: 6, cursor: 'pointer',
-                      background: c.hex, border: '1px solid var(--color-border)',
-                      outline: on ? '2px solid var(--color-primary)' : 'none', outlineOffset: 2,
-                    }}
-                  />
-                )
-              })}
-            </div>
-            <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', minHeight: '1.2em' }}>
-              {hoveredColour ? ralLabel(hoveredColour) : 'Hover or tap a colour to see its name.'}
-            </span>
+              )
+            })}
           </div>
-          <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>Screen colours are a guide. Ask for a painted sample if the exact shade matters.</span>
+          {family ? (
+            <>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(34px, 1fr))', gap: '0.5rem' }} onMouseLeave={() => setHovered(null)}>
+                {chart.map((c) => {
+                  const on = check.ok && check.colour.code === c.code
+                  return (
+                    <button
+                      key={c.code} type="button" aria-pressed={on} aria-label={ralLabel(c)} title={ralLabel(c)} data-cactus-unstyled=""
+                      onMouseEnter={() => setHovered(c.code)} onFocus={() => setHovered(c.code)}
+                      onClick={() => pickCustomCode(c.code)}
+                      style={{
+                        width: '100%', aspectRatio: '1', padding: 0, borderRadius: 6, cursor: 'pointer',
+                        background: c.hex, border: '1px solid var(--color-border)',
+                        outline: on ? '2px solid var(--color-primary)' : 'none', outlineOffset: 2,
+                      }}
+                    />
+                  )
+                })}
+              </div>
+              <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', minHeight: '1.2em' }}>
+                {hoveredColour ? ralLabel(hoveredColour) : 'Hover or tap a colour to see its name.'}
+              </span>
+            </>
+          ) : (
+            <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>Pick a colour family to see its colours.</span>
+          )}
+          <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: '0.625rem', display: 'grid', gap: '0.5rem' }}>
+            <label htmlFor={inputId} style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>Or type the code from your chart</label>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', flexWrap: 'wrap' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'stretch', border: '1px solid var(--color-border)', borderRadius: 6, overflow: 'hidden', height: 38 }}>
+                <span aria-hidden style={{ display: 'inline-flex', alignItems: 'center', padding: '0 0.625rem', fontSize: '0.875rem', color: 'var(--color-text-muted)', background: 'var(--color-bg-subtle)', borderRight: '1px solid var(--color-border)' }}>RAL</span>
+                <input
+                  id={inputId} value={code} inputMode="numeric" maxLength={4} placeholder="5015" autoComplete="off"
+                  aria-describedby={errorText ? `${inputId}-err` : undefined} aria-invalid={!!errorText}
+                  onChange={(e) => sel.setRalCode(option.id, e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  style={{ border: 'none', outline: 'none', width: 72, padding: '0 0.625rem', fontSize: '0.9375rem', fontFamily: 'var(--font-mono, monospace)', background: 'var(--color-surface)', color: 'var(--color-text)' }}
+                />
+              </span>
+              <span aria-hidden style={{ width: 38, height: 38, borderRadius: 6, border: check.ok ? '1px solid var(--color-border)' : '1px dashed var(--color-border)', background: check.ok ? check.colour.hex : 'transparent' }} />
+              <span aria-live="polite" style={{ fontSize: '0.875rem', color: check.ok ? 'var(--color-text)' : 'var(--color-text-muted)' }}>
+                {check.ok ? check.colour.name : ''}
+              </span>
+            </div>
+            {errorText && <p id={`${inputId}-err`} role="alert" style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--color-destructive-hover)' }}>{errorText}</p>}
+          </div>
         </div>
       )}
     </>
@@ -1411,7 +1470,6 @@ export function OptionControl({ option, sel, index, labelPlacement = 'above', hi
   // either way rather than letting the control blank out beneath them.
   const multi = tickBoxChoices(option)
   const multiOffAvailable = multi ? sel.isAvailable(option.id, multi.off.id) : false
-  const multiOpened = !!multi && (!!sel.optionalOpened[option.id] || (!!chosen && chosen !== multi.off.id) || !multiOffAvailable)
   const filteredValues = option.values.filter((v) =>
     v.id !== multi?.off.id
     && (unavailable === 'show' || sel.isAvailable(option.id, v.id) || chosen === v.id || ghost === v.id))
@@ -1535,55 +1593,56 @@ export function OptionControl({ option, sel, index, labelPlacement = 'above', hi
     return (
       <div style={rowStyle}>
         {labelRow}
-        <label
-          title={locked ? lockedTitle : undefined}
-          style={{
-            display: 'inline-flex', alignItems: 'center', gap: '0.5rem',
-            padding: '0.375rem 0.75rem', boxSizing: 'border-box', borderRadius: 8,
-            // The same edge and tint the pills use, so a ticked extra reads as
-            // chosen in the same language as every other pick on the page, and a
-            // dashed edge says "not on offer here" before the line underneath does.
-            border: `2px ${locked && !ticked ? 'dashed' : 'solid'} ${ticked ? 'var(--color-primary)' : 'var(--color-border)'}`,
-            background: ticked
-              ? 'color-mix(in srgb, var(--color-primary) 16%, var(--color-surface))'
-              : 'var(--color-surface)',
-            color: locked && !ticked ? 'var(--color-text-muted)' : 'var(--color-text)',
-            cursor: locked ? 'not-allowed' : 'pointer',
-            fontSize: '0.875rem',
-            ...(beside ? { verticalAlign: 'top' as const } : null),
-          }}
-        >
-          <input
-            type="checkbox" checked={ticked} disabled={locked}
-            onChange={(e) => { sel.setOption(option.id, e.target.checked ? on.id : off.id); onChoose?.() }}
-            style={{ width: 18, height: 18, margin: 0, accentColor: 'var(--color-primary)', cursor: 'inherit', flexShrink: 0 }}
-          />
-          <span style={{ display: 'grid', lineHeight: 1.2 }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center' }}>
-              <span style={{ textDecoration: note ? 'line-through' : 'none' }}>{on.label}</span>
-              {onSale && <SaleBadge />}
-            </span>
-            {(note || priceLine) && (
-              <span data-cactus-hover-fg="inherit" style={{ fontSize: '0.75rem', fontWeight: note ? 600 : 400, color: 'var(--color-text-muted)' }}>
-                {note ?? priceLine}
-              </span>
-            )}
-          </span>
-        </label>
+        <TickChoice
+          label={on.label} ticked={ticked} locked={locked} title={locked ? lockedTitle : undefined}
+          note={note} priceLine={priceLine} onSale={onSale} beside={beside}
+          onChange={(checked) => { sel.setOption(option.id, checked ? on.id : off.id); onChoose?.() }}
+        />
       </div>
     )
   }
 
-  // A tick box with several extras behind it (No module / White / Black): the
-  // box opts in, then the extras are drawn as the usual row of choices to pick
-  // exactly one. Unticked, nothing but the box shows and "No module" stands.
-  const multiBox = multi ? (
-    <OptInBox
-      label={`Add ${option.name}`} checked={multiOpened} locked={!multiOffAvailable} beside={beside}
-      onChange={(on) => { sel.setOptionalOpened(option.id, on); if (!on) onChoose?.() }}
-    />
-  ) : null
-  if (multi && !multiOpened) return <div style={rowStyle}>{labelRow}{multiBox}</div>
+  // A tick box with several extras behind it (No monitor / Monitor / Monitor with
+  // webcam): every extra gets its own box, and they behave as one choice - ticking
+  // one unticks whichever was ticked before, and unticking the ticked one puts the
+  // "without" back, which already stands for a shopper who touches nothing
+  // (withTickBoxDefaults). The "without" never gets a box of its own: an empty
+  // row of boxes already says it.
+  if (multi) {
+    const boxes = shownValues.map((v) => {
+      const available = sel.isAvailable(option.id, v.id)
+      const ticked = chosen === v.id
+      // Locked whichever way the shopper cannot go, as with the single box: an
+      // extra this combination does not come with cannot be ticked, and the ticked
+      // one cannot be cleared where no "without" variation can be had. Moving to
+      // ANOTHER extra is never blocked by that - it is its own box's availability.
+      const locked = ticked ? !multiOffAvailable : !available
+      const lockedTitle = ticked ? `Comes with ${option.name.toLowerCase()} in this combination` : unavailableTitle(v)
+      // What this extra adds over going without, where the option moves the money.
+      const priceLine = !showPrices || !available ? null
+        : (multiOffAvailable ? upliftHint(sel, option.id, multi.off.id, v.id) : null) ?? valuePriceHint(sel, option.id, v.id)
+      const onSale = available && markSale && sel.valueOnSale(option.id, v.id)
+      const note = !ticked && !available ? (availabilityNote(v) || unavailableWord(v)) : null
+      return (
+        <TickChoice
+          key={v.id} label={v.label} ticked={ticked} locked={locked} title={locked ? lockedTitle : undefined}
+          note={note} priceLine={priceLine} onSale={onSale} beside={beside} spaced={beside}
+          picture={v.swatch && !v.swatch.startsWith('#') ? (v.swatchTiny ?? v.swatchSmall ?? v.swatch) : null}
+          onChange={(checked) => { sel.setOption(option.id, checked ? v.id : multi.off.id); onChoose?.() }}
+        />
+      )
+    })
+    // Inside a shared "Optional extras" section the label is hidden and the boxes
+    // join the section's own row beside the other extras' boxes, rather than
+    // starting a row of their own.
+    if (hideLabel) return <div style={{ display: 'contents' }}>{boxes}</div>
+    return (
+      <div style={rowStyle}>
+        {labelRow}
+        <div style={beside ? { marginBottom: '-0.5rem' } : { display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>{boxes}</div>
+      </div>
+    )
+  }
 
   if (option.controlType === 'DROPDOWN') {
     return (
@@ -1620,9 +1679,7 @@ export function OptionControl({ option, sel, index, labelPlacement = 'above', hi
   // fabric answers "which one is that?" and the label answers "what is it called?"
   // - and a shopper who cannot see the picture is left with only the second.
   const isSwatch = option.controlType === 'SWATCH'
-  // A multi-choice tick box keeps the pictures its extras carry (a photo of the
-  // white module, the black one) - typically an image option switched over.
-  const isImage = option.controlType === 'IMAGE' || (!!multi && multi.choices.some((v) => !!v.swatch && !v.swatch.startsWith('#')))
+  const isImage = option.controlType === 'IMAGE'
   // A swatch or image option can still hold values with no colour or picture set,
   // and a label on its own makes a shorter button than one carrying a 28px
   // thumbnail. The row reserves the height of its tallest possible content so a
@@ -1631,7 +1688,6 @@ export function OptionControl({ option, sel, index, labelPlacement = 'above', hi
   return (
     <div style={rowStyle}>
       {labelRow}
-      {multiBox && <div style={{ marginBottom: '0.625rem' }}>{multiBox}</div>}
       {/* Beside drops out of flex entirely (see the note above the float): the
           buttons lay out as inline boxes so their line boxes wrap around the
           floated name. `gap` does nothing to inline layout, so the spacing moves
@@ -1688,9 +1744,7 @@ export function OptionControl({ option, sel, index, labelPlacement = 'above', hi
           const subLabel = swatchOnly ? null
             : !available ? (note || unavailableWord(v))
             : active ? 'Selected'
-            // A choice inside a tick box with several ("Monitor" / "Monitor with
-            // webcam") is an extra too, so it says what it adds over going without.
-            : showPrices ? ((multi && multiOffAvailable ? upliftHint(sel, option.id, multi.off.id, v.id) : null) ?? valuePriceHint(sel, option.id, v.id))
+            : showPrices ? valuePriceHint(sel, option.id, v.id)
             : null
           // The out-of-reach line for the swatch-only chip: the same wording the
           // pill prints, under the name it already shows there. Only the

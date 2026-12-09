@@ -648,7 +648,10 @@ export function withTickBoxDefaults(payload: VariantSelectorPayload, selection: 
   let next = selection
   for (const option of payload.options) {
     if (next[option.id]) continue
-    const off = tickBoxValues(option)?.off ?? (opened.has(option.id) ? null : optionalOff(option))
+    // A tick box with several extras has no opt-in box any more (each extra is
+    // its own box), so nothing can leave it "opened" and empty: its "without"
+    // stands until a box is ticked, whatever an older link says.
+    const off = tickBoxValues(option)?.off ?? tickBoxChoices(option)?.off ?? (opened.has(option.id) ? null : optionalOff(option))
     if (!off) continue
     if (isValueAvailable(payload, next, option.id, off.id)) next = { ...next, [option.id]: off.id }
   }
@@ -667,8 +670,8 @@ export function optionalOff<V extends { id: string; label: string }>(option: { c
 }
 
 // A tick box with more than one extra behind it: "No module", then White and
-// Black. The box opts in, and the choices appear under it to pick exactly one
-// from - unticking puts the "without" value back. Needs three or more values,
+// Black. Each extra is drawn as its own box and they act as one choice: ticking
+// one clears the others, and unticking the ticked one puts the "without" back. Needs three or more values,
 // one of which says "without" (isWithoutLabel); a plain two-value tick box is
 // tickBoxValues' job, and a pile of values with no "without" among them has no
 // honest unticked state, so it is null and draws as pills.

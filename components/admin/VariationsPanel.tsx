@@ -965,7 +965,7 @@ export function VariationsPanel({ productId, columns = [], enabledPriceTypes = [
                       {pair
                         ? <>Unticked means <strong>{pair.off.label}</strong>, chosen for the shopper. Ticking picks <strong>{pair.on.label}</strong>.</>
                         : multi
-                          ? <>Shoppers see &ldquo;Add {opt.name}&rdquo;. Unticked means <strong>{multi.off.label}</strong>; ticking shows <strong>{choiceText}</strong> to pick one from.</>
+                          ? <>Shoppers see a tick box each for <strong>{choiceText}</strong> and can tick one at most. None ticked means <strong>{multi.off.label}</strong>.</>
                           : <>A tick box needs a value meaning without (such as &ldquo;No&rdquo; or &ldquo;No module&rdquo;) plus the extra, or several extras to choose between. Until then shoppers see pills.</>}
                     </p>
                   )

@@ -17,7 +17,7 @@ type Groupable = { id: string; controlType: string; groupLabel?: string | null; 
 // The label an option is grouped under, or null when it draws on its own. A
 // tick box can share a section: a plain take-it-or-leave-it one, or one with
 // several extras behind it (tickBoxChoices - "No monitor", then a monitor or a
-// monitor with a webcam), whose choices open under its box only once ticked.
+// monitor with a webcam), drawn as a box per extra with one ticked at most.
 // Anything else always has a row of choices to show, which a shared section has
 // no room for.
 export function groupLabelOf(option: Groupable): string | null {

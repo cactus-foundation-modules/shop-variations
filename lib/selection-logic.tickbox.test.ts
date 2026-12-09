@@ -125,8 +125,8 @@ describe('tick box with several choices', () => {
     } as unknown as VariantSelectorPayload
   }
 
-  it('stands on No Module while unticked, and leaves the pick open once ticked', () => {
+  it('stands on No Module until a box is ticked, even if an old link marked it opened', () => {
     expect(withTickBoxDefaults(multiPayload(), {})).toEqual({ M: 'M0' })
-    expect(withTickBoxDefaults(multiPayload(), {}, new Set(['M']))).toEqual({})
+    expect(withTickBoxDefaults(multiPayload(), {}, new Set(['M']))).toEqual({ M: 'M0' })
   })
 })

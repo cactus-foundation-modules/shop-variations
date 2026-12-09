@@ -239,16 +239,20 @@ export const RAL_CLASSIC: RalColour[] = RAW.trim().split('\n').map((line) => {
 const BY_CODE = new Map(RAL_CLASSIC.map((c) => [c.code, c]))
 
 // The families the chart is grouped by, keyed by the code's first digit.
-export const RAL_FAMILIES: { digit: string; label: string }[] = [
-  { digit: '1', label: 'Yellows' },
-  { digit: '2', label: 'Oranges' },
-  { digit: '3', label: 'Reds' },
-  { digit: '4', label: 'Violets' },
-  { digit: '5', label: 'Blues' },
-  { digit: '6', label: 'Greens' },
-  { digit: '7', label: 'Greys' },
-  { digit: '8', label: 'Browns' },
-  { digit: '9', label: 'Whites and blacks' },
+// `samples` are the chart colours a family's tab is edged in, so "Blues" reads
+// blue at a glance: one colour for most, two for whites and blacks, which share a
+// tab and would each vanish against one of the two themes on its own. Real chart
+// entries rather than typed-in colours, so the edge is a colour the family holds.
+export const RAL_FAMILIES: { digit: string; label: string; samples: string[] }[] = [
+  { digit: '1', label: 'Yellows', samples: ['1023'] },
+  { digit: '2', label: 'Oranges', samples: ['2004'] },
+  { digit: '3', label: 'Reds', samples: ['3020'] },
+  { digit: '4', label: 'Violets', samples: ['4008'] },
+  { digit: '5', label: 'Blues', samples: ['5015'] },
+  { digit: '6', label: 'Greens', samples: ['6018'] },
+  { digit: '7', label: 'Greys', samples: ['7037'] },
+  { digit: '8', label: 'Browns', samples: ['8011'] },
+  { digit: '9', label: 'Whites and blacks', samples: ['9010', '9005'] },
 ]
 
 // A typed code to its chart entry. Forgiving about how it was typed - "5015",
