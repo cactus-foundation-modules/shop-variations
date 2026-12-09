@@ -54,8 +54,34 @@ export function variantAnswersTo(
 //
 // `enabled` binds staff exactly as it binds everyone: a switched-off variation is
 // the owner's own decision that the combination does not exist, not the warehouse's.
+//
+// Shoppers get the same reach while the shop shows its sold-out panel
+// (`pickSoldOut`): the expected date and the back-in-stock email box live where
+// the basket button was and appear only once a sold-out combination is chosen.
+// "Selectable" rather than "buyable", then - choosing a sold-out combination
+// shows the panel in place of the button, and nothing reaches the basket.
 function isBuyable(payload: VariantSelectorPayload, v: VariantSelectorVariant): boolean {
-  return v.enabled && (v.inStock || payload.showStockCounts === true)
+  return v.enabled && (v.inStock || payload.showStockCounts === true || payload.pickSoldOut === true)
+}
+
+// Whether a value has an IN-STOCK route given the picks above it - the stricter
+// cousin of isValueAvailable. Used where the picker chooses on the shopper's
+// behalf (a stand-in for a stranded pick), so it prefers something they can
+// actually buy and only falls back to a sold-out one when nothing else fits.
+function hasInStockRoute(payload: VariantSelectorPayload, selection: OptionSelection, optionId: string, valueId: string): boolean {
+  const v2o = valueToOptionMap(payload)
+  const targetIndex = payload.options.findIndex((o) => o.id === optionId)
+  return payload.variants.some((variant) => {
+    if (!variant.enabled || !variant.inStock) return false
+    if (!variantAnswersTo(variant, optionId, valueId, v2o)) return false
+    for (let i = 0; i < targetIndex; i++) {
+      const o = payload.options[i]
+      if (!o) continue
+      const sel = selection[o.id]
+      if (sel && !variantAnswersTo(variant, o.id, sel, v2o)) return false
+    }
+    return true
+  })
 }
 
 // The variant a full selection resolves to (every option chosen and an exact
@@ -175,7 +201,11 @@ export function withStrandedFilled(payload: VariantSelectorPayload, raw: OptionS
     if (target < 0) return effective
     const option = payload.options[target]
     if (!option) return effective
-    const first = option.values.find((v) => isValueAvailable(payload, effective, option.id, v.id))
+    // A stand-in the shopper can buy, where there is one; a sold-out one (which
+    // staff, and shoppers on a shop showing its sold-out panel, may hold) only
+    // when nothing in stock fits.
+    const first = option.values.find((v) => hasInStockRoute(payload, effective, option.id, v.id))
+      ?? option.values.find((v) => isValueAvailable(payload, effective, option.id, v.id))
     if (!first) return effective // nothing available to stand in - leave it empty
     working = { ...effective, [option.id]: first.id }
   }

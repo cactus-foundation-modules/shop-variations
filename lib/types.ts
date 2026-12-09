@@ -358,6 +358,14 @@ export type VariantSelectorPayload = {
   // so the numbers are not sat in a public page's payload waiting to be read out
   // of the network tab. Optional for the same reason as `priceSuffix`.
   showStockCounts?: boolean
+  // Whether a SHOPPER may pick a combination that has sold out. True while the
+  // shop shows its sold-out panel (the expected date or the back-in-stock email
+  // box) where the basket button was: that panel only appears once a sold-out
+  // combination is chosen, so a picker refusing to choose one would hide it for
+  // good. Picking one never makes it buyable - the panel takes the basket
+  // button's place. Site-wide shop settings, so safe in a shared cache. Absent
+  // on a payload built before this shipped, which keeps the old refusal.
+  pickSoldOut?: boolean
   // The PARENT row's own stock, for staff, on a product we claimed without
   // having any options to choose - personalisation add-ons alone. There is no
   // combination to count there, so the parent is the thing being bought and its

@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { isValueAvailable, isValueOutOfStock } from '@/modules/shop-variations/lib/selection-logic'
+import { isValueAvailable, isValueOutOfStock, withStrandedFilled } from '@/modules/shop-variations/lib/selection-logic'
 import type { VariantSelectorPayload } from '@/modules/shop-variations/lib/types'
 
 // Finish then Frame Colour, which is the shape this exists for: the Deskwell Air
 // Lite desk, where the supplier had run dry on every black-legged version at once
 // while both wood finishes stayed on the shelf. The picker greyed the black frame
 // out and said only "unavailable", which reads as a fault rather than an answer.
-function mkPayload(opts: { deadFrames?: string[]; disabledFrames?: string[]; staff?: boolean } = {}): VariantSelectorPayload {
+function mkPayload(opts: { deadFrames?: string[]; disabledFrames?: string[]; staff?: boolean; pickSoldOut?: boolean } = {}): VariantSelectorPayload {
   const dead = new Set(opts.deadFrames ?? [])
   const off = new Set(opts.disabledFrames ?? [])
   const finishes = ['Foak', 'Fwhite']
@@ -19,6 +19,7 @@ function mkPayload(opts: { deadFrames?: string[]; disabledFrames?: string[]; sta
   return {
     productId: 'p', basePrice: 5, baseImages: [], addons: [],
     ...(opts.staff ? { showStockCounts: true } : {}),
+    ...(opts.pickSoldOut ? { pickSoldOut: true } : {}),
     options: [
       { id: 'F', name: 'Finish', controlType: 'IMAGE', requiresPreviousOption: false, values: [{ id: 'Foak', label: 'Oak', swatch: null }, { id: 'Fwhite', label: 'White', swatch: null }] },
       { id: 'C', name: 'Frame Colour', controlType: 'SWATCH', requiresPreviousOption: false, values: [{ id: 'Cblack', label: 'Black', swatch: '#323232' }, { id: 'Csilver', label: 'Silver', swatch: '#7E7E7E' }] },
@@ -70,5 +71,34 @@ describe('staff may still pick a sold-out value', () => {
 
   it('still holds staff to a switched-off variation', () => {
     expect(isValueAvailable(mkPayload({ disabledFrames: ['Cblack'], staff: true }), {}, 'C', 'Cblack')).toBe(false)
+  })
+})
+
+describe('shoppers may pick a sold-out value while the shop shows its sold-out panel', () => {
+  it('opens a sold-out value up, so the panel with its date and email box can show', () => {
+    expect(isValueAvailable(mkPayload({ deadFrames: ['Cblack'], pickSoldOut: true }), {}, 'C', 'Cblack')).toBe(true)
+  })
+
+  it('still refuses a switched-off variation, which is not sold out but does not exist', () => {
+    expect(isValueAvailable(mkPayload({ disabledFrames: ['Cblack'], pickSoldOut: true }), {}, 'C', 'Cblack')).toBe(false)
+  })
+
+  it('stands in a value they can buy for a stranded pick, not a sold-out one', () => {
+    // White + Black is switched off, so moving the finish to White strands the
+    // black frame. Of the two frames left, only silver is in stock on White.
+    const payload = mkPayload({ pickSoldOut: true })
+    const whiteBlack = payload.variants.find((v) => v.id === 'Fwhite-Cblack')
+    if (whiteBlack) whiteBlack.enabled = false
+    const pickFirst = payload.options[1]
+    if (pickFirst) pickFirst.values.unshift({ id: 'Cgrey', label: 'Grey', swatch: null } as never)
+    payload.variants.push({ id: 'Fwhite-Cgrey', childProductId: 'Fwhite-Cgrey', optionValueIds: ['Fwhite', 'Cgrey'], enabled: true, inStock: false, price: 10, compareAtPrice: null, imageUrls: [] } as never)
+    expect(withStrandedFilled(payload, { F: 'Fwhite', C: 'Cblack' })).toEqual({ F: 'Fwhite', C: 'Csilver' })
+  })
+
+  it('falls back to a sold-out stand-in only when nothing in stock fits', () => {
+    const payload = mkPayload({ pickSoldOut: true, deadFrames: ['Csilver'] })
+    const whiteBlack = payload.variants.find((v) => v.id === 'Fwhite-Cblack')
+    if (whiteBlack) whiteBlack.enabled = false
+    expect(withStrandedFilled(payload, { F: 'Fwhite', C: 'Cblack' })).toEqual({ F: 'Fwhite', C: 'Csilver' })
   })
 })

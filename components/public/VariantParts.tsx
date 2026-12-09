@@ -2086,8 +2086,8 @@ export function VariantAddToCartPart({ preview, slug: explicitSlug, initial, lab
     : null
   if (soldOutVariant && soldOut) {
     return (
+      // No "Ready to add" line over a combination that cannot be added.
       <div style={{ display: 'grid', gap: '0.5rem' }}>
-        <SelectionSummary sel={sel} />
         <SoldOutPanel key={soldOutVariant.childProductId} view={soldOut} productId={listingProductId} variantProductId={soldOutVariant.childProductId} restockDate={soldOutVariant.restockDate ?? null} />
         <AdminStockNote sel={sel} />
         <AdminSkuNote sel={sel} />

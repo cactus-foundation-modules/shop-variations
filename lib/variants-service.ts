@@ -497,6 +497,7 @@ export async function getVariantSelectorPayload(parentId: string): Promise<Varia
     // At the PARENT's rate, for the same reason the figures are converted at it.
     taxView: productTaxView(taxDisplay, parent.taxClassId),
     showStockCounts: exposeStock,
+    pickSoldOut: config.soldOutSignupInBuyArea || config.soldOutShowRestockDate,
     showCodes: exposeCodes,
     showReturns: exposeReturns,
     // The listing's own answer, and the only copy of the owner's wording there

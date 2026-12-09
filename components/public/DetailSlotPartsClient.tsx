@@ -554,8 +554,10 @@ export function VariantSlotPurchaseClient({ slug, showStepper, label, classNames
         </div>
       )}
 
-      {/* What they have built, written out just above the button that buys it. */}
-      <SelectionSummary sel={sel} />
+      {/* What they have built, written out just above the button that buys it.
+          Not over a sold-out combination: "Ready to add" would be untrue, and the
+          sold-out panel below already says what is going on. */}
+      {!(soldOutVariant && soldOut) && <SelectionSummary sel={sel} />}
 
       {/* A real, on-sale combination that has sold out: shop's sold-out panel
           stands where the stepper and the button would be, with this
