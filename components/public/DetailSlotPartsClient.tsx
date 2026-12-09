@@ -26,6 +26,7 @@ import { GalleryThumbStrip } from '@/modules/shop/components/public/GalleryThumb
 import { responsiveImg, HALF_WIDTH_LADDER, type ImageResizing } from '@/lib/media/resize-url'
 import { publishPurchaseQuantity } from '@/modules/shop/components/public/purchase-quantity'
 import { minOrderSentence } from '@/modules/shop/lib/min-order'
+import { SoldOutPanel } from '@/modules/shop/components/public/SoldOutPanel'
 import type {
   ShopDetailGallerySlotProps,
   ShopDetailPriceSlotProps,
@@ -443,7 +444,7 @@ export function VariantSlotSupplierValueClient({ slug, fallback, initial }: Seed
 // Shop's buy row, plus the option controls and personalisation fields above it.
 // This owns availability for a claimed product: stock lives on the chosen
 // combination, not on the parent row shop can see.
-export function VariantSlotPurchaseClient({ slug, showStepper, label, classNames, layoutBlockTypes, initial }: Seeded<ShopDetailPurchaseSlotProps>) {
+export function VariantSlotPurchaseClient({ slug, showStepper, label, classNames, layoutBlockTypes, initial, soldOut }: Seeded<ShopDetailPurchaseSlotProps>) {
   const sel = useVariationSelection(slug, initial)
   // null = the shopper has not touched the stepper, so it shows whatever the
   // chosen combination's minimum is and keeps up as they change their mind.
@@ -514,6 +515,13 @@ export function VariantSlotPurchaseClient({ slug, showStepper, label, classNames
   // meets it on its own. The wording has to say which.
   const minPooled = sel.hasOptions
 
+  // The chosen combination exists, is on sale, and has none left. Not a
+  // combination the shop does not make (no variant) or has switched off: those
+  // are unavailable, not sold out, and there is nothing to wait for.
+  const soldOutVariant = sel.hasOptions && sel.allOptionsChosen && sel.variant && sel.variant.enabled && !sel.variant.inStock
+    ? sel.variant
+    : null
+
   return (
     <div>
       {!optionsPlaced && sel.payload.options.length > 0 && (
@@ -549,6 +557,20 @@ export function VariantSlotPurchaseClient({ slug, showStepper, label, classNames
       {/* What they have built, written out just above the button that buys it. */}
       <SelectionSummary sel={sel} />
 
+      {/* A real, on-sale combination that has sold out: shop's sold-out panel
+          stands where the stepper and the button would be, with this
+          combination's own due date and an alert about this combination. A
+          shop older than the panel passes no `soldOut`, and the locked
+          "Out of stock" button below carries on as it always has. */}
+      {soldOutVariant && soldOut ? (
+        <SoldOutPanel
+          key={soldOutVariant.childProductId}
+          view={soldOut}
+          productId={listingProductId}
+          variantProductId={soldOutVariant.childProductId}
+          restockDate={soldOutVariant.restockDate ?? null}
+        />
+      ) : (<>
       <div className={classNames.row}>
         {showStepper && (
           <div className={classNames.stepper}>
@@ -587,6 +609,7 @@ export function VariantSlotPurchaseClient({ slug, showStepper, label, classNames
         </span>
       </div>
       {min > 1 && <p className={classNames.minQuantityNote}>{minOrderSentence(min, minPooled)}</p>}
+      </>)}
       <AdminStockNote sel={sel} />
       <AdminSkuNote sel={sel} />
       <AdminReturnsNote sel={sel} />

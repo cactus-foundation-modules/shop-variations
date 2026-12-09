@@ -46,6 +46,8 @@ type VariantRow = {
   enabled: boolean; showImageInGallery: boolean; showModelInGallery: boolean; price: number; sku: string | null; saleSku: string | null; barcode: string | null; supplier: string | null
   salePrice: number | null; retailPrice: number | null; tradePrice: number | null; costPrice: number | null
   trackInventory: boolean; stockCount: number | null; weight: number | null; imageUrls: string[]
+  // The day it is due back while sold out, 'YYYY-MM-DD', or null.
+  restockExpectedDate: string | null
   // How many other products this variation is made up of. With any, the count is
   // worked out from them and the Stock cell is read-only.
   partCount: number
@@ -87,7 +89,7 @@ type Payload = {
 
 type VariantEdit = Partial<Pick<
   VariantRow,
-  'price' | 'salePrice' | 'retailPrice' | 'tradePrice' | 'costPrice' | 'sku' | 'saleSku' | 'barcode' | 'supplier' | 'stockCount' | 'minOrderQuantity' | 'returnable' | 'returnsDiscretionary' | 'weight' | 'orderSizeDeduction' | 'enabled' | 'showImageInGallery' | 'showModelInGallery' | 'imageUrls' | 'galleryImageUrls'
+  'price' | 'salePrice' | 'retailPrice' | 'tradePrice' | 'costPrice' | 'sku' | 'saleSku' | 'barcode' | 'supplier' | 'stockCount' | 'restockExpectedDate' | 'minOrderQuantity' | 'returnable' | 'returnsDiscretionary' | 'weight' | 'orderSizeDeduction' | 'enabled' | 'showImageInGallery' | 'showModelInGallery' | 'imageUrls' | 'galleryImageUrls'
 >>
 
 /**
@@ -1256,6 +1258,9 @@ export function VariationsPanel({ productId, columns = [], enabledPriceTypes = [
                     )}
                     {supplierField && <th style={{ padding: '0.5rem' }}>{supplierField.label}</th>}
                     <th style={{ padding: '0.5rem' }}>Stock</th>
+                    <th style={{ padding: '0.5rem' }} title="The day this combination is expected back in stock. Shown on the product page in place of the buy button while it is sold out, and never once the day has passed. Leave it empty if you do not know.">
+                      Due back
+                    </th>
                     <th style={{ padding: '0.5rem' }} title="The fewest of this product a shopper may buy in one go, counted across every combination in their basket - four of one colour and four in a mix both count as four. A floor, not a batch size: they can still order five. Leave it empty to follow whatever the product itself says.">
                       Min qty
                     </th>
@@ -1422,6 +1427,14 @@ export function VariationsPanel({ productId, columns = [], enabledPriceTypes = [
                             readOnly={v.partCount > 0}
                             title={v.partCount > 0 ? `Made up of ${v.partCount} other ${v.partCount === 1 ? 'product' : 'products'}, so its stock follows them. Open the row to change the parts.` : undefined}
                             onChange={(e) => editVariant(v.variantId, { stockCount: e.target.value === '' ? null : Number(e.target.value) })}
+                          />
+                        </td>
+                        <td style={{ padding: '0.5rem' }}>
+                          <input
+                            type="date" style={{ ...numInput, width: 'auto' }}
+                            aria-label={`Expected back in stock for ${v.label}`}
+                            value={valueOf(v, 'restockExpectedDate') ?? ''}
+                            onChange={(e) => editVariant(v.variantId, { restockExpectedDate: e.target.value === '' ? null : e.target.value })}
                           />
                         </td>
                         <td style={{ padding: '0.5rem' }}>

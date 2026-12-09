@@ -126,6 +126,8 @@ export type PackedSelectorVariants = {
   // Usually true: a product with options is the kind whose stock is counted per
   // combination, which is what `inStock` is worked out from.
   tracksStock?: SparseColumn<boolean>
+  // Due-back days, on the few sold-out combinations that have one.
+  restockDates?: SparseColumn<string>
   returnable?: SparseColumn<boolean>
   returnsDiscretionary?: SparseColumn<boolean>
   showImageInGallery?: SparseColumn<boolean>
@@ -358,6 +360,7 @@ export function packSelectorVariants(variants: VariantSelectorVariant[], options
       inStock: collectSparse(variants, (variant) => variant.inStock, (value) => value === true),
       stockCounts: collectPresent(variants, (variant) => variant.stockCount),
       tracksStock: collectSparse(variants, (variant) => variant.tracksStock, (value) => value === true),
+      restockDates: collectPresent(variants, (variant) => variant.restockDate),
       // Staff-only, and every figure a member of staff is sent is a real answer,
       // so none of them is "usual": all are written, and a shopper's (withheld,
       // undefined) are not.
@@ -402,6 +405,7 @@ export function unpackSelectorVariants(packed: PackedSelectorVariants, options: 
   const inStock = spreadSparse(packed.inStock, count, true)
   const stockCounts = spreadSparse<number | null>(packed.stockCounts, count, null)
   const tracksStock = spreadSparse(packed.tracksStock, count, true)
+  const restockDates = spreadSparse<string | undefined>(packed.restockDates, count, undefined)
   const returnable = spreadSparse<boolean | undefined>(packed.returnable, count, undefined)
   const returnsDiscretionary = spreadSparse<boolean | undefined>(packed.returnsDiscretionary, count, undefined)
   const showImageInGallery = spreadSparse(packed.showImageInGallery, count, false)
@@ -432,6 +436,8 @@ export function unpackSelectorVariants(packed: PackedSelectorVariants, options: 
       inStock: inStock[index] ?? true,
       stockCount: stockCounts[index] ?? null,
       tracksStock: tracksStock[index] ?? true,
+      // Written only where the packer had one, as the server builds it.
+      ...(restockDates[index] !== undefined ? { restockDate: restockDates[index] } : {}),
       imageUrls: pictures.imageUrls,
       imageThumbUrls: pictures.imageThumbUrls,
       imageAlts: pictures.imageAlts,

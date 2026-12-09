@@ -241,6 +241,11 @@ export type VariantSelectorVariant = {
   // resolved against the listing the same way, staff only, and only meaningful
   // where `returnable` above is true.
   returnsDiscretionary?: boolean
+  // The day this combination is due back, 'YYYY-MM-DD', on a combination that
+  // is sold out and has one set (shop's restock_expected_date on the child
+  // row). Absent otherwise, and on a payload cached before this shipped. Shop's
+  // SoldOutPanel decides whether it is still worth saying.
+  restockDate?: string
   // Whether this combination counts its stock at all. Not gated: it says nothing
   // about quantity, and the shopper-facing `inStock` already implies it.
   // Optional because this payload crosses to the browser as JSON - one

@@ -21,6 +21,8 @@ import { taxViewAmount, type ProductTaxView, type TaxViewSide } from '@/modules/
 import type { SvrAddon, SvrOptionWithValues } from '@/modules/shop-variations/lib/types'
 import type { PackedVariationBootstrap } from '@/modules/shop-variations/lib/variation-bootstrap-pack'
 import { normalizeResponsiveValue, pickResponsive, type Device, type ResponsiveValue } from '@/lib/puck/responsiveValue'
+import { SoldOutPanel } from '@/modules/shop/components/public/SoldOutPanel'
+import type { SoldOutView } from '@/modules/shop/lib/sold-out'
 
 // On the live page each part is handed the slug and the payload its RSC half
 // already resolved (packed for the trip - the store unpacks it), so the controls
@@ -2035,7 +2037,7 @@ export function VariantPricePart({ preview, slug: explicitSlug, initial, showCom
 }
 
 // ---- Add to cart ---------------------------------------------------------
-export function VariantAddToCartPart({ preview, slug: explicitSlug, initial, label }: PartProps & { label?: string }) {
+export function VariantAddToCartPart({ preview, slug: explicitSlug, initial, label, soldOut }: PartProps & { label?: string; soldOut?: SoldOutView }) {
   const slug = useProductSlug(explicitSlug ?? null)
   const sel = useVariationSelection(slug, initial)
   // null = untouched, so the box shows the opening figure and keeps up as the
@@ -2076,6 +2078,22 @@ export function VariantAddToCartPart({ preview, slug: explicitSlug, initial, lab
     : sel.missingRalNames.length > 0 ? missingOptionsSentence(sel.missingRalNames)
     : !sel.addonPricing.valid ? (sel.addonPricing.reason ?? 'Complete the required fields')
     : null
+
+  // A real, on-sale combination with none left: shop's sold-out panel in place
+  // of the quantity box and the button. See the detail slot's buy row.
+  const soldOutVariant = sel.hasOptions && sel.allOptionsChosen && sel.variant && sel.variant.enabled && !sel.variant.inStock
+    ? sel.variant
+    : null
+  if (soldOutVariant && soldOut) {
+    return (
+      <div style={{ display: 'grid', gap: '0.5rem' }}>
+        <SelectionSummary sel={sel} />
+        <SoldOutPanel key={soldOutVariant.childProductId} view={soldOut} productId={listingProductId} variantProductId={soldOutVariant.childProductId} restockDate={soldOutVariant.restockDate ?? null} />
+        <AdminStockNote sel={sel} />
+        <AdminSkuNote sel={sel} />
+      </div>
+    )
+  }
 
   return (
     <div style={{ display: 'grid', gap: '0.5rem' }}>

@@ -4,6 +4,10 @@ import {
 import { currentProductSlug, packedBootstrapForCurrentProduct } from '@/modules/shop-variations/lib/variation-bootstrap'
 import { resolveShopGalleryExtras } from '@/modules/shop/lib/gallery-media'
 import { getResponsiveBreakpoints } from '@/lib/puck/responsiveValue'
+import { getShopConfigCached } from '@/modules/shop/lib/config'
+import { soldOutViewFromConfig } from '@/modules/shop/lib/sold-out'
+import { calendarDateIn } from '@/lib/config/timezone'
+import { getSiteTimezone } from '@/lib/config/timezone.server'
 import {
   shopVariantOptionsPuckComponent,
   shopVariantPersonalisationPuckComponent,
@@ -78,7 +82,10 @@ export const shopVariantPricePuckRscComponent = { ...shopVariantPricePuckCompone
 
 // --- Add to cart ---
 export async function ShopVariantAddToCartRsc(props: ShopVariantAddToCartProps) {
-  return <VariantAddToCartPart {...await bootstrapProps()} label={props.label} />
+  // Shop's sold-out wording and the site's calendar day, so a sold-out
+  // combination gets the same panel here as in shop's own buy area.
+  const [boot, config, timezone] = await Promise.all([bootstrapProps(), getShopConfigCached(), getSiteTimezone()])
+  return <VariantAddToCartPart {...boot} label={props.label} soldOut={soldOutViewFromConfig(config, calendarDateIn(new Date(), timezone))} />
 }
 export const shopVariantAddToCartPuckRscComponent = { ...shopVariantAddToCartPuckComponent, render: ShopVariantAddToCartRsc }
 

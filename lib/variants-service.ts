@@ -290,6 +290,7 @@ type ChildRow = {
   min_order_quantity: number | null
   returnable: boolean | null
   returns_discretionary: boolean | null
+  restock_expected_date: Date | null
 }
 
 // Everything the storefront selector needs in one payload: option controls,
@@ -367,7 +368,7 @@ export async function getVariantSelectorPayload(parentId: string): Promise<Varia
   const thumbsByChild = new Map<string, string[]>()
   if (childIds.length > 0) {
     const childRows = await prisma.$queryRaw<ChildRow[]>`
-      SELECT "id", "price", "sale_price", "retail_price", "track_inventory", "stock_count", "out_of_stock_behaviour", "is_pre_order", "sku", "sale_sku", "supplier", "min_order_quantity", "returnable", "returns_discretionary"
+      SELECT "id", "price", "sale_price", "retail_price", "track_inventory", "stock_count", "out_of_stock_behaviour", "is_pre_order", "sku", "sale_sku", "supplier", "min_order_quantity", "returnable", "returns_discretionary", "restock_expected_date"
       FROM "shp_products" WHERE "id" IN (${Prisma.join(childIds)})
     `
     for (const r of childRows) childById.set(r.id, r)
@@ -423,6 +424,11 @@ export async function getVariantSelectorPayload(parentId: string): Promise<Varia
       inStock,
       stockCount: exposeStock && tracks ? stockCount : null,
       tracksStock: tracks,
+      // Only on a combination that is actually sold out: a date left on a
+      // variation that has since come back says nothing, and costs the payload.
+      ...(!inStock && child?.restock_expected_date instanceof Date
+        ? { restockDate: child.restock_expected_date.toISOString().slice(0, 10) }
+        : {}),
       imageUrls: imagesByChild.get(v.childProductId) ?? [],
       imageThumbUrls: thumbsByChild.get(v.childProductId) ?? [],
       imageAlts: altsByChild.get(v.childProductId) ?? [],
@@ -633,6 +639,10 @@ export type VariantEditorRow = {
   supplier: string | null
   trackInventory: boolean
   stockCount: number | null
+  // The day this variation is due back while sold out, 'YYYY-MM-DD', or null.
+  // Shop's restock_expected_date on the child row; the storefront shows it in
+  // place of the buy button only while the variation is out of stock.
+  restockExpectedDate: string | null
   // How many other products this variation is made up of (shop's
   // shp_product_components). Zero is an ordinary variation. A variation with
   // parts has no count of its own to type: shop works it out from the parts, so
@@ -736,6 +746,7 @@ function buildEditorPayload(
       supplier: child?.supplier ?? null,
       trackInventory: child?.track_inventory ?? false,
       stockCount: child?.stock_count ?? null,
+      restockExpectedDate: child?.restock_expected_date instanceof Date ? child.restock_expected_date.toISOString().slice(0, 10) : null,
       partCount: child?.part_count ?? 0,
       minOrderQuantity: child?.min_order_quantity ?? null,
       returnable: child?.returnable ?? null,
@@ -770,7 +781,7 @@ async function loadChildRowsAndImages(childIds: string[]): Promise<{ childById: 
   if (childIds.length === 0) return { childById, imagesByChild }
   const childRows = await prisma.$queryRaw<ChildEditRow[]>`
     SELECT "id", "price", "sale_price", "retail_price", "trade_price", "cost_price",
-           "sku", "sale_sku", "barcode", "supplier", "track_inventory", "stock_count", "out_of_stock_behaviour", "is_pre_order", "weight", "min_order_quantity", "returnable", "returns_discretionary", "order_size_deduction"
+           "sku", "sale_sku", "barcode", "supplier", "track_inventory", "stock_count", "out_of_stock_behaviour", "is_pre_order", "weight", "min_order_quantity", "returnable", "returns_discretionary", "order_size_deduction", "restock_expected_date"
     FROM "shp_products" WHERE "id" IN (${Prisma.join(childIds)})
   `
   for (const r of childRows) childById.set(r.id, r)
