@@ -3,15 +3,16 @@
 import { useAdminPath } from '@/components/admin/AdminPathContext'
 
 // Small sub-nav shared by the variations admin pages, so the module keeps a
-// single Shop-group nav entry ("Variation tools") for the reports and import
-// screens. Browsing and editing variations themselves now lives on the
+// single Shop-group nav entry ("Variation tools") for the reports, import and
+// settings screens. Browsing and editing variations themselves now lives on the
 // Variations tab of Shop > Products, not here.
 const TABS = [
   { key: 'import', label: 'Import / export', href: 'import' },
   { key: 'reports', label: 'Reports', href: 'reports' },
+  { key: 'settings', label: 'Settings', href: 'settings' },
 ] as const
 
-export function VariationsTabs({ active }: { active: 'reports' | 'import' }) {
+export function VariationsTabs({ active }: { active: 'reports' | 'import' | 'settings' }) {
   const adminPath = useAdminPath()
   return (
     <nav style={{ display: 'flex', gap: '0.25rem', borderBottom: '1px solid var(--color-border)', marginBottom: '1.25rem' }}>

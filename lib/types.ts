@@ -172,6 +172,9 @@ export type SvrSettings = {
   maxUploadMb: number
   allowedUploadTypes: string
   uploadRetentionDays: number
+  /** Publish every buyable combination at its own address: sitemap entry,
+   *  self-canonical and its own title. Off folds them onto the listing. */
+  publishVariationUrls: boolean
 }
 
 export type SvrUpload = {

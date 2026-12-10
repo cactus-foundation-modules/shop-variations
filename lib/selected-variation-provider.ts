@@ -40,6 +40,7 @@ import type { ShopSelectedVariation, ShopSelectedVariationProvider } from '@/mod
 import type { ShpProduct } from '@/modules/shop/lib/types'
 import { getVariationBootstrap } from '@/modules/shop-variations/lib/variation-bootstrap'
 import { selectionValueIdsFromParams, variationCanonicalQuery } from '@/modules/shop-variations/lib/url-selection'
+import { publishesVariationUrls } from '@/modules/shop-variations/lib/db/settings'
 import { getStoredVariantMoney } from '@/modules/shop-variations/lib/stored-variant-money'
 import { resolveVariant, valueToOptionMap, withAutoSelected, withStrandedFilled, type OptionSelection } from '@/modules/shop-variations/lib/selection-logic'
 
@@ -78,13 +79,23 @@ export const shopVariationsSelectedVariation: ShopSelectedVariationProvider = {
     // on a shop that stores one side and prints the other. Only where the row
     // has gone (the payload then prices the combination off its parent) do the
     // payload's figures stand in.
-    const stored = (await getStoredVariantMoney([variant.childProductId])).get(variant.childProductId)
+    const [storedMap, published] = await Promise.all([getStoredVariantMoney([variant.childProductId]), publishesVariationUrls()])
+    const stored = storedMap.get(variant.childProductId)
+    // Published, the page carries the variation's own address and title. Off,
+    // it still prices this one chair honestly and its heading still names the
+    // choices, but under the listing's address and title (no canonicalQuery).
+    const canonicalQuery = published ? variationCanonicalQuery(payload.options, variant.optionValueIds) : null
+    const held = new Set(variant.optionValueIds)
+    const valueLabels = payload.options.flatMap((option) => {
+      const label = option.values.find((v) => held.has(v.id))?.label.trim()
+      return label ? [label] : []
+    })
 
     return {
       productId: variant.childProductId,
       // Spelled from the VARIATION's own values, not from what was typed, so
       // this is character-for-character the string the canonical tag carries.
-      canonicalQuery: variationCanonicalQuery(payload.options, variant.optionValueIds),
+      canonicalQuery,
       price: stored ? stored.price : variant.price,
       compareAtPrice: stored ? stored.compareAtPrice : variant.compareAtPrice,
       // Optional on the payload - one serialised before the field shipped
@@ -92,6 +103,12 @@ export const shopVariationsSelectedVariation: ShopSelectedVariationProvider = {
       retailPrice: stored ? stored.retailPrice : variant.retailPrice ?? null,
       inStock: variant.inStock,
       imageUrls: variant.imageUrls,
+      // Read from the row, never the payload: the payload withholds codes from
+      // shoppers, but a variation's own code on its own page is public.
+      sku: stored?.sku ?? null,
+      // Walked option by option, so they come out in display order, spelled
+      // from the variation's own values (an alias typed into the URL folds).
+      valueLabels,
     }
   },
 }

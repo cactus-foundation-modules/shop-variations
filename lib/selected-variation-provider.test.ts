@@ -29,6 +29,13 @@ vi.mock('@/modules/shop-variations/lib/stored-variant-money', () => ({
   getStoredVariantMoney: async (ids: string[]) => new Map(ids.flatMap((id) => (stored.rows.has(id) ? [[id, stored.rows.get(id)!]] : []))),
 }))
 
+// Settings > "Publish every option combination to search engines". On unless a
+// test says otherwise.
+const settings = vi.hoisted(() => ({ publish: true }))
+vi.mock('@/modules/shop-variations/lib/db/settings', () => ({
+  publishesVariationUrls: async () => settings.publish,
+}))
+
 const { shopVariationsSelectedVariation } = await import('@/modules/shop-variations/lib/selected-variation-provider')
 
 // Two options, four combinations. One is reduced, one is switched off, one is
@@ -81,6 +88,7 @@ beforeEach(() => {
   bootstrap.payload = mkPayload()
   searchParams.current = null
   stored.rows = new Map()
+  settings.publish = true
 })
 
 describe('shopVariationsSelectedVariation', () => {
@@ -95,7 +103,40 @@ describe('shopVariationsSelectedVariation', () => {
       retailPrice: 208,
       inStock: true,
       imageUrls: ['/media/loop-black.webp'],
+      sku: null,
+      valueLabels: ['Loop Arms', 'Black'],
     })
+  })
+
+  it("names the chosen values in display order and carries the row's own code", async () => {
+    stored.rows.set('child-b', { price: 126, compareAtPrice: null, retailPrice: null, sku: 'KC-LOOP-BLK' })
+    // Parameters arriving in the other order change nothing.
+    searchParams.current = { 'upholstery-colour': 'black', 'arm-option': 'loop-arms' }
+    const out = await shopVariationsSelectedVariation.resolve(PRODUCT)
+    expect(out).toMatchObject({ sku: 'KC-LOOP-BLK', valueLabels: ['Loop Arms', 'Black'] })
+  })
+
+  it('spells an alias value as the variation it stands in for', async () => {
+    // "Fixed Arms" is the old wording for the loop-armed chair: the URL still
+    // works, and the page names the chair by the value it is filed under.
+    const payload = mkPayload()
+    payload.options[0]!.values.push({ id: 'A3', label: 'Fixed Arms', slug: 'fixed-arms', swatch: null } as never)
+    ;(payload.variants[1] as { aliasValueIds?: string[] }).aliasValueIds = ['A3']
+    bootstrap.payload = payload
+    searchParams.current = { 'arm-option': 'fixed-arms', 'upholstery-colour': 'black' }
+    const out = await shopVariationsSelectedVariation.resolve(PRODUCT)
+    expect(out).toMatchObject({
+      productId: 'child-b',
+      canonicalQuery: 'arm-option=loop-arms&upholstery-colour=black',
+      valueLabels: ['Loop Arms', 'Black'],
+    })
+  })
+
+  it('with publishing switched off, prices the chair but publishes no address of its own', async () => {
+    settings.publish = false
+    searchParams.current = { 'arm-option': 'loop-arms', 'upholstery-colour': 'black' }
+    const out = await shopVariationsSelectedVariation.resolve(PRODUCT)
+    expect(out).toMatchObject({ productId: 'child-b', canonicalQuery: null, price: 126, valueLabels: ['Loop Arms', 'Black'] })
   })
 
   it('quotes the row in stored terms, not the payload figure already converted for print', async () => {

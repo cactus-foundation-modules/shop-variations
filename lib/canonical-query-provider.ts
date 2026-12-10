@@ -27,12 +27,16 @@ import type { ShopProductCanonicalQueryProvider } from '@/modules/shop/lib/produ
 import type { ShpProduct } from '@/modules/shop/lib/types'
 import { getVariationBootstrap } from '@/modules/shop-variations/lib/variation-bootstrap'
 import { selectionValueIdsFromParams, variationCanonicalQuery } from '@/modules/shop-variations/lib/url-selection'
+import { publishesVariationUrls } from '@/modules/shop-variations/lib/db/settings'
 import { resolveVariant, valueToOptionMap, withAutoSelected, withStrandedFilled, type OptionSelection } from '@/modules/shop-variations/lib/selection-logic'
 
 export const shopVariationsCanonicalQuery: ShopProductCanonicalQueryProvider = {
   async resolve(product: ShpProduct): Promise<string | null> {
     const searchParams = currentProductPageSearchParams()
     if (!searchParams) return null
+    // Switched off: combinations are not published, so their addresses fold
+    // back onto the listing like any other query string.
+    if (!(await publishesVariationUrls())) return null
 
     const bootstrap = await getVariationBootstrap(product.slug)
     if (!bootstrap) return null

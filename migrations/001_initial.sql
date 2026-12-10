@@ -173,6 +173,7 @@ CREATE TABLE IF NOT EXISTS "svr_settings" (
     "allowed_upload_types" TEXT NOT NULL DEFAULT 'image/png,image/jpeg,image/webp,application/pdf',
     "upload_retention_days" INTEGER NOT NULL DEFAULT 30,
     "max_variants" INTEGER NOT NULL DEFAULT 200,
+    "publish_variation_urls" BOOLEAN NOT NULL DEFAULT true,
     "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "svr_settings_pkey" PRIMARY KEY ("id"),
     CONSTRAINT "svr_settings_singleton_check" CHECK ("id" = 'singleton')

@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db/prisma'
+import { publishesVariationUrls } from '@/modules/shop-variations/lib/db/settings'
 import { getShopConfigCached } from '@/modules/shop/lib/config'
 import { hidesOutOfStockFromShoppers, outOfStockSql } from '@/modules/shop/lib/stock-visibility'
 import { productUrl, type ProductUrlStyle } from '@/modules/shop/lib/product-url'
@@ -56,6 +57,9 @@ export type ValueRow = { option_id: string; value_id: string; value_slug: string
 export async function getPublicSitemapEntries(siteUrl: string): Promise<MetadataRoute.Sitemap> {
   const shopConfig = await getShopConfigCached()
   if (shopConfig.shopStatus === 'CLOSED') return []
+  // Settings > "Publish every option combination to search engines" off: the
+  // listings themselves are in shop's own sitemap, and nothing is added here.
+  if (!(await publishesVariationUrls())) return []
 
   const memoKey = `${siteUrl}|${shopConfig.productUrlStyle}|${shopConfig.outOfStockVisibility}`
   if (memo && memo.key === memoKey && Date.now() - memo.at < MEMO_TTL_MS) return memo.entries

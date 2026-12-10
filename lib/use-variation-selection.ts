@@ -18,6 +18,7 @@ import { useEffect, useState } from 'react'
 import { computeAddonPricing, type AddonValue } from '@/modules/shop-variations/lib/addon-pricing'
 import { resolveVariant, isValueAvailable, isValueOutOfStock, isOptionVisible, withAutoSelected, withStrandedFilled, withTickBoxDefaults, optionalOff, unavailableWith, availableWith, availableWithPhrase, valueToOptionMap, valuePriceRange, valueUplift, optionAffectsPrice, valueOnSale, optionHasSale, previewVariants, type OptionSelection } from '@/modules/shop-variations/lib/selection-logic'
 import { optionParamEntries, ralCodesFromParams, ralParamEntries, selectionValueIdsFromParams } from '@/modules/shop-variations/lib/url-selection'
+import { syncVariationTitle } from '@/modules/shop-variations/lib/variation-title-sync'
 import { checkCustomRal, ralOptionParts } from '@/modules/shop-variations/lib/ral-option'
 import { ralLabel } from '@/modules/shop-variations/lib/ral-classic'
 import { addToCart } from '@/modules/shop/components/public/cart'
@@ -275,6 +276,7 @@ function syncSelectionToUrl(entry: Entry): void {
     }
     const next = url.toString()
     if (next !== window.location.href) window.history.replaceState(window.history.state, '', next)
+    syncVariationTitle(entry.slug, entry.payload, entry.optionValues)
   } catch {
     // A URL we cannot rewrite is a cosmetic loss, never a broken selector.
   }
