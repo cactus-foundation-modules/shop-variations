@@ -9,28 +9,48 @@
 // listing that code belongs to sat right there. Indexed against the parent, so
 // the parent listing is what comes back.
 //
+// Sale SKUs come back separately (`saleTextFor`): the search settings decide
+// who may find a listing by one, which is usually staff rather than shoppers.
+//
 // Codes only. Option labels ("140cm", "Walnut") are already all over the child
 // names and the parent's own copy, and repeating them here would only inflate
 // every listing's body text and flatten the ranking.
 import { prisma } from '@/lib/db/prisma'
 
+function toRecord(rows: Array<{ product_id: string; skus: string | null }>): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const row of rows) {
+    if (row.skus) out[row.product_id] = row.skus
+  }
+  return out
+}
+
 export const shopVariationsSearchText = {
-  /** Extra indexable text per product id, for a batch of products. Products with
-   *  no variations simply do not appear in the result. */
+  /** Every variation's SKU per product id, for a batch of products. Products
+   *  with no variations simply do not appear in the result. */
   async textFor(productIds: string[]): Promise<Record<string, string>> {
-    const out: Record<string, string> = {}
-    if (productIds.length === 0) return out
-    const rows = await prisma.$queryRaw<Array<{ product_id: string; skus: string | null }>>`
+    if (productIds.length === 0) return {}
+    return toRecord(await prisma.$queryRaw<Array<{ product_id: string; skus: string | null }>>`
       SELECT v."product_id", string_agg(DISTINCT cp."sku", ' ') AS skus
       FROM "svr_variants" v
       JOIN "shp_products" cp ON cp."id" = v."child_product_id"
       WHERE v."product_id" = ANY(${productIds}) AND cp."sku" IS NOT NULL AND cp."sku" <> ''
       GROUP BY v."product_id"
-    `
-    for (const row of rows) {
-      if (row.skus) out[row.product_id] = row.skus
-    }
-    return out
+    `)
+  },
+
+  /** Every variation's sale SKU per product id. Read through the row's JSON
+   *  rather than by name, so a shop older than its sale SKU column answers
+   *  nothing instead of failing the batch. */
+  async saleTextFor(productIds: string[]): Promise<Record<string, string>> {
+    if (productIds.length === 0) return {}
+    return toRecord(await prisma.$queryRaw<Array<{ product_id: string; skus: string | null }>>`
+      SELECT v."product_id", string_agg(DISTINCT to_jsonb(cp) ->> 'sale_sku', ' ') AS skus
+      FROM "svr_variants" v
+      JOIN "shp_products" cp ON cp."id" = v."child_product_id"
+      WHERE v."product_id" = ANY(${productIds}) AND COALESCE(to_jsonb(cp) ->> 'sale_sku', '') <> ''
+      GROUP BY v."product_id"
+    `)
   },
 
   /** Parent product ids whose variation codes have moved since the last indexing
